@@ -339,4 +339,24 @@ describe('SomiApp sleep timer', () => {
     })
     expect(platform.systemSleepCalls).toBe(0)
   }, 15_000)
+
+  it('opens TimerPanel mutually exclusively with NoisePanel and closes on clicking outside', async () => {
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    const soundEngine = new FakeSoundEngine()
+
+    render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
+
+    const noiseTrigger = screen.getByRole('button', { name: '柔和底噪微調' })
+    const timerTrigger = screen.getByRole('button', { name: /睡眠計時器/i })
+
+    await user.click(noiseTrigger)
+    expect(screen.getByRole('dialog', { name: '柔和底噪微調' })).toBeInTheDocument()
+
+    await user.click(timerTrigger)
+    expect(screen.queryByRole('dialog', { name: '柔和底噪微調' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '睡眠計時器' })).toBeInTheDocument()
+
+    await user.click(screen.getByText('Somi'))
+    expect(screen.queryByRole('dialog', { name: '睡眠計時器' })).not.toBeInTheDocument()
+  })
 })

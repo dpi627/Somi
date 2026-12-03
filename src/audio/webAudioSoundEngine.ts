@@ -56,6 +56,7 @@ export class WebAudioSoundEngine implements SoundEngine {
   private activeTrack: ActiveTrackState | null = null
   private noiseGain: GainNodeLike | null = null
   private noiseSource: AudioBufferSourceNodeLike | null = null
+  private noiseSourceStopping = false
   private pinkNoiseBuffer: AudioBufferLike | null = null
   private brownNoiseBuffer: AudioBufferLike | null = null
 
@@ -117,6 +118,9 @@ export class WebAudioSoundEngine implements SoundEngine {
       source.start(ctx, trackGain)
       this.activeTrack = { id: trackId, source, gainNode: trackGain }
 
+      if (this.noiseSourceStopping) {
+        this.stopNoiseSource()
+      }
       this.syncNoiseOutput(ctx, now)
 
       const sleepGain = this.sleepFadeGain!.gain
@@ -169,6 +173,7 @@ export class WebAudioSoundEngine implements SoundEngine {
       this.noiseGain.gain.linearRampToValueAtTime(0, now + Math.max(0.01, fadeOutSec))
       try {
         this.noiseSource.stop(stopAt)
+        this.noiseSourceStopping = true
       } catch {
         // Ignore already-stopped source
       }
@@ -430,6 +435,7 @@ export class WebAudioSoundEngine implements SoundEngine {
   }
 
   private stopNoiseSource(): void {
+    this.noiseSourceStopping = false
     if (this.noiseSource) {
       try {
         this.noiseSource.stop()

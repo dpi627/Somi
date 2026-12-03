@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import type { TimerMinutes } from '../types/somi'
 import { ResponsiveOverlay } from './ResponsiveOverlay'
 
@@ -42,6 +43,7 @@ export function TimerTriggerButton({
   return (
     <button
       type="button"
+      data-timer-trigger="true"
       onClick={onToggle}
       aria-expanded={isOpen}
       aria-haspopup="dialog"
@@ -113,6 +115,28 @@ export function TimerPanel({
   onToggleSleepComputer,
   accentColor,
 }: TimerPanelProps) {
+  useEffect(() => {
+    if (!open) return
+
+    function handleDocumentClick(event: MouseEvent): void {
+      const target = event.target as Element | null
+      if (!target) return
+      if (
+        target.closest(
+          '[role="dialog"], [data-testid="overlay-backdrop"], [data-timer-trigger="true"]',
+        )
+      ) {
+        return
+      }
+      onClose()
+    }
+
+    document.addEventListener('click', handleDocumentClick)
+    return () => {
+      document.removeEventListener('click', handleDocumentClick)
+    }
+  }, [open, onClose])
+
   return (
     <ResponsiveOverlay open={open} onClose={onClose} ariaLabel="睡眠計時器" anchorAlign="right">
       <div className="flex flex-col gap-3">
