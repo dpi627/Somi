@@ -1,7 +1,9 @@
 import gsap from 'gsap'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MouseEvent, type PointerEvent, type TouchEvent } from 'react'
 import { ORB_HINTS } from '../data/copy'
 import type { AppStatus } from '../types/somi'
+
+const SWIPE_THRESHOLD_PX = 48
 
 export interface BreathingOrbProps {
   status: AppStatus
@@ -9,6 +11,8 @@ export interface BreathingOrbProps {
   auraSecondary: string
   trackLabel: string
   onToggle: () => void
+  onSwipePrev?: () => void
+  onSwipeNext?: () => void
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -36,12 +40,152 @@ export function BreathingOrb({
   auraSecondary,
   trackLabel,
   onToggle,
+  onSwipePrev,
+  onSwipeNext,
 }: BreathingOrbProps) {
   const coreRef = useRef<HTMLSpanElement>(null)
+  const gestureRef = useRef<{
+    active: boolean
+    source: 'pointer' | 'touch' | null
+    pointerId: number | null
+    startX: number
+    startY: number
+    suppressNextClick: boolean
+    suppressTimer: ReturnType<typeof setTimeout> | null
+  }>({
+    active: false,
+    source: null,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    suppressNextClick: false,
+    suppressTimer: null,
+  })
+
+  useEffect(() => {
+    const gesture = gestureRef.current
+    return () => {
+      if (gesture.suppressTimer !== null) {
+        clearTimeout(gesture.suppressTimer)
+        gesture.suppressTimer = null
+      }
+    }
+  }, [])
+
   const isPlaying = status === 'playing' || status === 'zen'
   const isZen = status === 'zen'
   const isLoading = status === 'loading'
   const isCompleted = status === 'completed'
+
+  const clearSuppressTimer = () => {
+    const gesture = gestureRef.current
+    if (gesture.suppressTimer !== null) {
+      clearTimeout(gesture.suppressTimer)
+      gesture.suppressTimer = null
+    }
+  }
+
+  const armClickSuppression = () => {
+    const gesture = gestureRef.current
+    clearSuppressTimer()
+    gesture.suppressNextClick = true
+    gesture.suppressTimer = setTimeout(() => {
+      gesture.suppressNextClick = false
+      gesture.suppressTimer = null
+    }, 400)
+  }
+
+  const completeSwipe = (endX: number, endY: number) => {
+    const gesture = gestureRef.current
+    const dx = endX - gesture.startX
+    const dy = endY - gesture.startY
+    gesture.active = false
+    gesture.source = null
+    gesture.pointerId = null
+
+    if (Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy)) {
+      const handler = dx < 0 ? onSwipeNext : onSwipePrev
+      if (handler) {
+        armClickSuppression()
+        handler()
+      }
+    }
+  }
+
+  const startGesture = (
+    source: 'pointer' | 'touch',
+    startX: number,
+    startY: number,
+    pointerId: number | null,
+  ) => {
+    const gesture = gestureRef.current
+    clearSuppressTimer()
+    gesture.suppressNextClick = false
+    if (gesture.active && gesture.source !== source) return false
+
+    gesture.active = true
+    gesture.source = source
+    gesture.pointerId = pointerId
+    gesture.startX = startX
+    gesture.startY = startY
+    return true
+  }
+
+  const cancelGesture = (source: 'pointer' | 'touch') => {
+    const gesture = gestureRef.current
+    if (gesture.source === source) {
+      gesture.active = false
+      gesture.source = null
+      gesture.pointerId = null
+    }
+  }
+
+  const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== undefined && event.button !== 0) return
+    if (!startGesture('pointer', event.clientX, event.clientY, event.pointerId ?? null)) return
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    } catch {
+      // Ignore synthetic pointer events without an active browser pointerId
+    }
+  }
+
+  const handlePointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+    const gesture = gestureRef.current
+    if (!gesture.active || gesture.source !== 'pointer') return
+    if (gesture.pointerId !== null && event.pointerId !== gesture.pointerId) return
+    completeSwipe(event.clientX, event.clientY)
+  }
+
+  const handlePointerCancel = () => cancelGesture('pointer')
+
+  const handleTouchStart = (event: TouchEvent<HTMLButtonElement>) => {
+    const touch = event.touches?.[0] ?? event.changedTouches?.[0]
+    if (!touch) return
+    startGesture('touch', touch.clientX, touch.clientY, null)
+  }
+
+  const handleTouchEnd = (event: TouchEvent<HTMLButtonElement>) => {
+    const gesture = gestureRef.current
+    if (!gesture.active || gesture.source !== 'touch') return
+    const touch = event.changedTouches?.[0]
+    if (!touch) return
+    completeSwipe(touch.clientX, touch.clientY)
+  }
+
+  const handleTouchCancel = () => cancelGesture('touch')
+
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    const gesture = gestureRef.current
+    if (gesture.suppressNextClick) {
+      clearSuppressTimer()
+      gesture.suppressNextClick = false
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    onToggle()
+  }
 
   useEffect(() => {
     const core = coreRef.current
@@ -88,7 +232,13 @@ export function BreathingOrb({
   return (
     <button
       type="button"
-      onClick={onToggle}
+      onClick={handleClick}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
       aria-label={ariaLabel}
       aria-pressed={isPlaying}
       data-status={status}
@@ -97,11 +247,23 @@ export function BreathingOrb({
       {isLoading && (
         <span
           aria-hidden="true"
-          className="orb-loading-ripple pointer-events-none absolute inset-0 rounded-full"
-          style={{
-            border: `1px solid ${hexToRgba(accentColor, 0.35)}`,
-          }}
-        />
+          data-testid="orb-loading-ripple"
+          className="pointer-events-none absolute inset-0"
+        >
+          <span
+            className="orb-loading-ripple absolute inset-0 rounded-full"
+            style={{
+              border: `1px solid ${hexToRgba(accentColor, 0.35)}`,
+            }}
+          />
+          <span
+            className="orb-loading-ripple absolute -inset-3 rounded-full"
+            style={{
+              border: `1px solid ${hexToRgba(accentColor, 0.22)}`,
+              animationDelay: '1.8s',
+            }}
+          />
+        </span>
       )}
 
       <span
