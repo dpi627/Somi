@@ -1,4 +1,5 @@
 import { DEFAULT_PREFERENCES, type NoiseType, type TrackId } from '../types/somi'
+import { clamp01 } from '../utils/colorAndMath'
 import {
   createBrowserAudioContext,
   type AudioBufferLike,
@@ -21,11 +22,6 @@ const MASTER_LOWPASS_HZ = 3800
 const NOISE_HEADROOM = 0.35
 const SLEEP_FADE_FLOOR = 0.0001
 const DEFAULT_FADE_SEC = 1.5
-
-function clamp01(value: number): number {
-  if (!Number.isFinite(value)) return 0
-  return Math.max(0, Math.min(1, value))
-}
 
 function cancelAndSetValue(param: AudioParamLike, value: number, now: number): void {
   param.cancelScheduledValues(now)
@@ -94,15 +90,17 @@ export class WebAudioSoundEngine implements SoundEngine {
 
     const factory = this.trackFactories[trackId]
     if (!factory) {
+      this.cleanupActivePlayback()
       this.emit({ type: 'error', message: `Track "${trackId}" is not available` })
       return
     }
 
+    let source: TrackSource | null = null
     try {
       const ctx = await this.ensureAudioGraph()
       if (token !== this.operationToken) return
 
-      const source = factory()
+      source = factory()
       this.emit({ type: 'loading', trackId, progress: 0 })
       await source.prepare(ctx, (progress) => {
         if (token === this.operationToken) {
@@ -136,14 +134,14 @@ export class WebAudioSoundEngine implements SoundEngine {
       const sleepGain = this.sleepFadeGain!.gain
       cancelAndSetValue(sleepGain, 1, now)
 
-      const master = this.masterGain!.gain
-      const currentMaster = clamp01(master.value)
-      cancelAndSetValue(master, currentMaster, now)
-      master.linearRampToValueAtTime(this.effectiveVolume(), now + Math.max(0.01, fadeInSec))
+      this.rampMasterGain(fadeInSec)
 
       this.isPlaying = true
       this.emit({ type: 'playing', trackId })
     } catch (err) {
+      source?.dispose()
+      if (token !== this.operationToken) return
+      this.cleanupActivePlayback()
       const message = err instanceof Error ? err.message : 'Unable to start audio playback'
       this.emit({ type: 'error', message })
     }
@@ -167,10 +165,7 @@ export class WebAudioSoundEngine implements SoundEngine {
       cancelAndSetValue(sleepParam, clamp01(sleepParam.value), now)
     }
 
-    const master = this.masterGain.gain
-    const currentVal = clamp01(master.value)
-    cancelAndSetValue(master, currentVal, now)
-    master.linearRampToValueAtTime(0, now + Math.max(0.01, fadeOutSec))
+    this.rampMasterGain(fadeOutSec, 0)
 
     const stopAt = now + fadeOutSec + 0.05
     const trackToStop = this.activeTrack
@@ -212,6 +207,8 @@ export class WebAudioSoundEngine implements SoundEngine {
 
     const factory = this.trackFactories[trackId]
     if (!factory) {
+      this.operationToken += 1
+      this.cleanupActivePlayback()
       this.emit({ type: 'error', message: `Track "${trackId}" is not available` })
       return
     }
@@ -219,11 +216,12 @@ export class WebAudioSoundEngine implements SoundEngine {
     const token = ++this.operationToken
     this.clearStopTimer()
 
+    let nextSource: TrackSource | null = null
     try {
       const ctx = await this.ensureAudioGraph()
       if (token !== this.operationToken) return
 
-      const nextSource = factory()
+      nextSource = factory()
       this.emit({ type: 'loading', trackId, progress: 0 })
       await nextSource.prepare(ctx, (progress) => {
         if (token === this.operationToken) {
@@ -266,6 +264,9 @@ export class WebAudioSoundEngine implements SoundEngine {
 
       this.emit({ type: 'playing', trackId })
     } catch (err) {
+      nextSource?.dispose()
+      if (token !== this.operationToken) return
+      this.cleanupActivePlayback()
       const message = err instanceof Error ? err.message : 'Unable to switch track'
       this.emit({ type: 'error', message })
     }
@@ -273,20 +274,16 @@ export class WebAudioSoundEngine implements SoundEngine {
 
   setMasterVolume(volume: number): void {
     this.masterVolume = clamp01(volume)
-    if (!this.ctx || !this.masterGain || !this.isPlaying) return
-    const now = this.ctx.currentTime
-    const master = this.masterGain.gain
-    cancelAndSetValue(master, clamp01(master.value), now)
-    master.linearRampToValueAtTime(this.effectiveVolume(), now + 0.05)
+    if (this.isPlaying) {
+      this.rampMasterGain(0.05)
+    }
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted
-    if (!this.ctx || !this.masterGain || !this.isPlaying) return
-    const now = this.ctx.currentTime
-    const master = this.masterGain.gain
-    cancelAndSetValue(master, clamp01(master.value), now)
-    master.linearRampToValueAtTime(this.effectiveVolume(), now + 0.05)
+    if (this.isPlaying) {
+      this.rampMasterGain(0.05)
+    }
   }
 
   setNoise(type: NoiseType, level: number): void {
@@ -357,6 +354,14 @@ export class WebAudioSoundEngine implements SoundEngine {
 
   private effectiveVolume(): number {
     return this.muted ? 0 : this.masterVolume
+  }
+
+  private rampMasterGain(durationSec: number, target = this.effectiveVolume()): void {
+    if (!this.ctx || !this.masterGain) return
+    const now = this.ctx.currentTime
+    const master = this.masterGain.gain
+    cancelAndSetValue(master, clamp01(master.value), now)
+    master.linearRampToValueAtTime(target, now + Math.max(0.01, durationSec))
   }
 
   private async ensureAudioGraph(): Promise<AudioContextLike> {
@@ -465,6 +470,35 @@ export class WebAudioSoundEngine implements SoundEngine {
         // Ignore already-disconnected noise source
       }
       this.noiseSource = null
+    }
+  }
+
+  private cleanupActivePlayback(): void {
+    this.clearStopTimer()
+    this.disposeFadingOutTracks()
+    this.isPlaying = false
+
+    if (this.activeTrack) {
+      try {
+        this.activeTrack.source.stop(this.ctx?.currentTime)
+      } catch {
+        // Ignore already-stopped track source
+      }
+      this.activeTrack.source.dispose()
+      this.activeTrack.gainNode.disconnect()
+      this.activeTrack = null
+    }
+
+    this.stopNoiseSource()
+
+    if (this.ctx) {
+      const now = this.ctx.currentTime
+      if (this.masterGain) {
+        cancelAndSetValue(this.masterGain.gain, 0, now)
+      }
+      if (this.noiseGain) {
+        cancelAndSetValue(this.noiseGain.gain, 0, now)
+      }
     }
   }
 

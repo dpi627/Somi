@@ -1,3 +1,5 @@
+import { clamp01, hexToRgba } from '../utils/colorAndMath'
+
 export interface RangeSliderProps {
   id?: string
   value: number
@@ -9,11 +11,6 @@ export interface RangeSliderProps {
   widthClassName?: string
   thumbSizeClassName?: string
   onChange: (nextValue: number) => void
-}
-
-export function clamp01(value: number): number {
-  if (!Number.isFinite(value)) return 0
-  return Math.max(0, Math.min(1, value))
 }
 
 export function toPercent(value: number): number {
@@ -51,7 +48,7 @@ export function RangeSlider({
           className="h-full rounded-full transition-opacity duration-200"
           style={{
             width: `${percent}%`,
-            backgroundColor: disabled ? 'rgba(220, 224, 234, 0.24)' : accentColor,
+            backgroundColor: disabled ? 'rgba(220, 224, 234, 0.30)' : accentColor,
             opacity: isMutedOrDisabled ? 0.35 : 1,
           }}
         />
@@ -76,12 +73,12 @@ export function RangeSlider({
 
       <div
         aria-hidden="true"
-        className={`somi-no-motion-scale pointer-events-none absolute ${thumbSizeClassName} rounded-full -translate-x-1/2 transition-transform duration-150 peer-focus-visible:scale-125 motion-reduce:transition-none motion-reduce:peer-focus-visible:scale-100 peer-focus-visible:ring-2 peer-focus-visible:ring-[rgba(220,224,234,0.35)]`}
+        className={`somi-no-motion-scale pointer-events-none absolute ${thumbSizeClassName} rounded-full -translate-x-1/2 transition-transform duration-150 peer-focus-visible:scale-125 motion-reduce:transition-none motion-reduce:peer-focus-visible:scale-100 peer-focus-visible:ring-2 peer-focus-visible:ring-[rgba(220,224,234,0.28)]`}
         style={{
           left: `${percent}%`,
-          backgroundColor: disabled ? 'rgba(220, 224, 234, 0.35)' : accentColor,
+          backgroundColor: disabled ? 'rgba(220, 224, 234, 0.30)' : accentColor,
           opacity: isMutedOrDisabled ? 0.45 : 1,
-          boxShadow: isMutedOrDisabled ? 'none' : `0 0 8px ${accentColor}55`,
+          boxShadow: isMutedOrDisabled ? 'none' : `0 0 8px ${hexToRgba(accentColor, 0.33)}`,
         }}
       />
     </div>

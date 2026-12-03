@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useClickOutside } from '../hooks/useClickOutside'
 import type { TimerMinutes } from '../types/somi'
+import { hexToRgba } from '../utils/colorAndMath'
 import { ResponsiveOverlay } from './ResponsiveOverlay'
 
 export const TIMER_OPTIONS: readonly { value: TimerMinutes; label: string }[] = [
@@ -49,8 +50,8 @@ export function TimerTriggerButton({
       aria-haspopup="dialog"
       className="min-w-[44px] min-h-[44px] px-3 rounded-full flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
       style={{
-        backgroundColor: isOpen ? `${accentColor}24` : 'transparent',
-        color: isOpen ? accentColor : 'rgba(220, 224, 234, 0.72)',
+        backgroundColor: isOpen ? hexToRgba(accentColor, 0.14) : 'transparent',
+        color: isOpen ? accentColor : 'rgba(220, 224, 234, 0.52)',
       }}
     >
       <svg
@@ -115,30 +116,14 @@ export function TimerPanel({
   onToggleSleepComputer,
   accentColor,
 }: TimerPanelProps) {
-  useEffect(() => {
-    if (!open) return
-
-    function handleDocumentClick(event: MouseEvent): void {
-      const target = event.target as Element | null
-      if (!target) return
-      if (
-        target.closest(
-          '[role="dialog"], [data-testid="overlay-backdrop"], [data-timer-trigger="true"]',
-        )
-      ) {
-        return
-      }
-      onClose()
-    }
-
-    document.addEventListener('click', handleDocumentClick)
-    return () => {
-      document.removeEventListener('click', handleDocumentClick)
-    }
-  }, [open, onClose])
+  useClickOutside({
+    active: open,
+    ignoreSelector: '[role="dialog"], [data-testid="overlay-backdrop"], [data-timer-trigger="true"]',
+    onOutsideClick: onClose,
+  })
 
   return (
-    <ResponsiveOverlay open={open} onClose={onClose} ariaLabel="睡眠計時器" anchorAlign="right">
+    <ResponsiveOverlay open={open} onClose={onClose} ariaLabel="睡眠計時器">
       <div className="flex flex-col gap-3">
         <h2 className="text-[13px] md:text-[14px] font-medium leading-[1.4] tracking-[0.04em] text-[rgba(220,224,234,0.85)]">
           睡眠計時器
@@ -157,12 +142,14 @@ export function TimerPanel({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectTimer(option.value)}
-                className="min-h-[44px] min-w-[44px] px-2.5 rounded-full md:rounded-xl font-numeric tabular-nums text-[12px] font-medium transition-colors flex items-center justify-center cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] min-w-[44px] px-2.5 rounded-full font-numeric tabular-nums text-[12px] font-medium transition-colors flex items-center justify-center cursor-pointer whitespace-nowrap"
                 style={{
-                  backgroundColor: isSelected ? `${accentColor}24` : 'rgba(220, 224, 234, 0.04)',
-                  color: isSelected ? accentColor : 'rgba(220, 224, 234, 0.58)',
+                  backgroundColor: isSelected
+                    ? hexToRgba(accentColor, 0.14)
+                    : 'rgba(220, 224, 234, 0.04)',
+                  color: isSelected ? accentColor : 'rgba(220, 224, 234, 0.52)',
                   border: isSelected
-                    ? `1px solid ${accentColor}66`
+                    ? `1px solid ${hexToRgba(accentColor, 0.4)}`
                     : '1px solid rgba(220, 224, 234, 0.08)',
                 }}
               >
@@ -172,7 +159,7 @@ export function TimerPanel({
           })}
         </div>
 
-        <p className="text-[12px] leading-4 text-[rgba(220,224,234,0.45)]">
+        <p className="text-[12px] leading-4 text-[rgba(220,224,234,0.52)]">
           最後 60 秒指數級柔和淡出
         </p>
 
@@ -184,10 +171,10 @@ export function TimerPanel({
             />
             <div className="flex items-center justify-between gap-3">
               <div className="flex flex-col gap-0.5">
-                <span className="text-[13px] leading-5 text-[rgba(220,224,234,0.72)]">
+                <span className="text-[13px] leading-5 text-[rgba(220,224,234,0.85)]">
                   倒數結束後讓電腦進入休眠
                 </span>
-                <span className="text-[12px] leading-4 text-[rgba(220,224,234,0.42)]">
+                <span className="text-[12px] leading-4 text-[rgba(220,224,234,0.30)]">
                   僅本次生效（防誤觸）
                 </span>
               </div>
@@ -203,7 +190,7 @@ export function TimerPanel({
                   className="w-10 h-5 rounded-full transition-colors flex items-center px-0.5"
                   style={{
                     backgroundColor: sleepComputerOnEnd
-                      ? `${accentColor}4D`
+                      ? hexToRgba(accentColor, 0.3)
                       : 'rgba(220, 224, 234, 0.14)',
                   }}
                 >

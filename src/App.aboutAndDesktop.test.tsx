@@ -169,7 +169,7 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
       expect(button.className).toContain('opacity-35')
       expect(button.className).toContain('hover:opacity-75')
       expect(button.className).toContain('min-w-[44px]')
-      expect(button.className).toContain('min-h-[36px]')
+      expect(button.className).toContain('min-h-[44px]')
     }
 
     expect(container.innerHTML.toLowerCase()).not.toContain('#ffffff')

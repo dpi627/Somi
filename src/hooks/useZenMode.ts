@@ -31,7 +31,6 @@ export interface UseZenModeOptions {
 export interface UseZenModeResult {
   isZen: boolean
   toggleZen: () => void
-  wakeFromZen: () => void
 }
 
 /**
@@ -60,13 +59,6 @@ export function useZenMode({
       setIsZen(true)
     }, timeoutMs)
   }, [clearIdleTimer, timeoutMs])
-
-  const wakeFromZen = useCallback(() => {
-    setIsZen(false)
-    if (canAutoZen) {
-      scheduleIdleTimer()
-    }
-  }, [canAutoZen, scheduleIdleTimer])
 
   const toggleZen = useCallback(() => {
     if (!canAutoZen) return
@@ -107,6 +99,5 @@ export function useZenMode({
   return {
     isZen: canAutoZen && isZen,
     toggleZen,
-    wakeFromZen,
   }
 }

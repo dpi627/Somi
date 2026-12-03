@@ -1,5 +1,6 @@
 import { TRACKS } from '../data/copy'
 import type { TrackId } from '../types/somi'
+import { hexToRgba } from '../utils/colorAndMath'
 
 export interface TrackSwitcherProps {
   activeTrackId: TrackId
@@ -27,9 +28,11 @@ export function TrackSwitcher({ activeTrackId, onSelectTrack }: TrackSwitcherPro
             onClick={() => onSelectTrack(track.id)}
             className="min-h-[44px] px-3.5 py-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors duration-[1200ms] ease-in-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)] hover:text-[rgba(220,224,234,0.85)]"
             style={{
-              backgroundColor: isActive ? `${track.accent}24` : 'transparent',
+              backgroundColor: isActive ? hexToRgba(track.accent, 0.14) : 'transparent',
               color: isActive ? track.accent : 'rgba(220, 224, 234, 0.52)',
-              border: isActive ? `1px solid ${track.accent}40` : '1px solid transparent',
+              border: isActive
+                ? `1px solid ${hexToRgba(track.accent, 0.4)}`
+                : '1px solid transparent',
             }}
           >
             <span className="text-[14px] leading-[1.2] tracking-[0.03em] font-normal whitespace-nowrap">
@@ -73,7 +76,7 @@ export function TrackSwipeDots({ activeTrackId, dimmed = false }: TrackSwipeDots
                 : 'w-1.5 h-1.5 rounded-full transition-colors duration-[1200ms] ease-in-out'
             }
             style={{
-              backgroundColor: isActive ? track.accent : 'rgba(220, 224, 234, 0.20)',
+              backgroundColor: isActive ? track.accent : 'rgba(220, 224, 234, 0.18)',
             }}
           />
         )

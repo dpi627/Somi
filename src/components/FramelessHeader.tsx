@@ -84,7 +84,7 @@ export function FramelessHeader({ platform }: FramelessHeaderProps) {
             onClick={() => void control.onPress()}
             aria-label={control.label}
             title={control.label}
-            className="min-w-[44px] h-9 min-h-[36px] flex items-center justify-center rounded-md opacity-35 hover:opacity-75 focus-visible:opacity-90 hover:bg-[rgba(220,224,234,0.06)] transition-opacity text-[rgba(220,224,234,0.85)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md opacity-35 hover:opacity-75 focus-visible:opacity-90 hover:bg-[rgba(220,224,234,0.08)] transition-opacity text-[rgba(220,224,234,0.85)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
           >
             {control.icon}
           </button>

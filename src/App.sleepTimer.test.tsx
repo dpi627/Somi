@@ -26,7 +26,12 @@ describe('SomiApp sleep timer', () => {
     expect(screen.getByText('最後 60 秒指數級柔和淡出')).toBeInTheDocument()
 
     for (const label of ['15 分', '30 分', '45 分', '60 分', '無限']) {
-      expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+      const pill = screen.getByRole('button', { name: label })
+      expect(pill).toBeInTheDocument()
+      expect(pill.className).toContain('rounded-full')
+      expect(pill.className).not.toContain('md:rounded-xl')
+      expect(pill.className).toContain('min-h-[44px]')
+      expect(pill.className).toContain('min-w-[44px]')
     }
     expect(screen.getByRole('button', { name: '30 分' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -225,6 +230,8 @@ describe('SomiApp sleep timer', () => {
 
     expect(orbButton).toHaveAttribute('data-status', 'completed')
     expect(orbButton).toHaveAttribute('aria-pressed', 'false')
+    expect(Number.parseFloat(screen.getByTestId('orb-outer').style.opacity)).toBeCloseTo(0.35, 2)
+    expect(Number.parseFloat(screen.getByTestId('orb-core').style.opacity)).toBeCloseTo(0.35, 2)
     expect(screen.getByText('晚安，夜深了')).toBeInTheDocument()
     expect(screen.getByText('願這段靜謐陪伴你安穩入眠 · 輕觸光球可再次開始')).toBeInTheDocument()
     expect(trigger).toHaveTextContent('15:00')
@@ -359,6 +366,33 @@ describe('SomiApp sleep timer', () => {
     expect(screen.queryByRole('dialog', { name: '柔和底噪微調' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: '睡眠計時器' })).toBeInTheDocument()
 
+    // Desktop stacking ensures backdrop does not sit over header or ControlDock triggers while dialog stays on top
+    const header = screen.getByRole('banner')
+    const backdrop = screen.getByTestId('overlay-backdrop')
+    const dialog = screen.getByRole('dialog', { name: '睡眠計時器' })
+    const dockPill = timerTrigger.closest('[data-testid="control-dock-pill"]')
+    expect(header.className).toContain('md:z-30')
+    expect(backdrop.className).toContain('z-30')
+    expect(backdrop.className).toContain('md:z-10')
+    expect(dialog.className).toContain('z-40')
+    expect(dockPill).not.toBeNull()
+    expect(dockPill!.className).toContain('relative')
+    expect(dockPill!.className).toContain('md:z-30')
+
+    // Switching directly between triggers (Timer -> Noise -> About) works seamlessly
+    await user.click(noiseTrigger)
+    expect(screen.queryByRole('dialog', { name: '睡眠計時器' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '柔和底噪微調' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '關於 Somi' }))
+    expect(screen.queryByRole('dialog', { name: '柔和底噪微調' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '關於 Somi' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '關閉關於視窗' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(timerTrigger)
+    expect(screen.getByRole('dialog', { name: '睡眠計時器' })).toBeInTheDocument()
     await user.click(screen.getByText('Somi'))
     expect(screen.queryByRole('dialog', { name: '睡眠計時器' })).not.toBeInTheDocument()
   })

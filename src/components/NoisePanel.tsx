@@ -1,5 +1,7 @@
-import { useEffect, useId } from 'react'
+import { useId } from 'react'
+import { useClickOutside } from '../hooks/useClickOutside'
 import type { NoiseType } from '../types/somi'
+import { hexToRgba } from '../utils/colorAndMath'
 import { RangeSlider, toPercent } from './RangeSlider'
 import { ResponsiveOverlay } from './ResponsiveOverlay'
 
@@ -45,14 +47,14 @@ export function NoiseTriggerButton({
       aria-label="柔和底噪微調"
       aria-expanded={open}
       aria-haspopup="dialog"
-      className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer hover:bg-[rgba(220,224,234,0.06)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
+      className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer hover:bg-[rgba(220,224,234,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
       style={{
         backgroundColor: open
-          ? `${accentColor}24`
+          ? hexToRgba(accentColor, 0.14)
           : isActive
-            ? `${accentColor}18`
+            ? hexToRgba(accentColor, 0.1)
             : 'transparent',
-        color: isActive || open ? accentColor : 'rgba(220, 224, 234, 0.58)',
+        color: isActive || open ? accentColor : 'rgba(220, 224, 234, 0.52)',
       }}
     >
       <svg
@@ -97,35 +99,14 @@ export function NoisePanel({
   const isOff = noiseType === 'off'
   const levelPercent = toPercent(noiseLevel)
 
-  useEffect(() => {
-    if (!open) return
-
-    function handleDocumentClick(event: MouseEvent): void {
-      const target = event.target as Element | null
-      if (!target) return
-      if (
-        target.closest(
-          '[role="dialog"], [data-testid="overlay-backdrop"], [data-noise-trigger="true"]',
-        )
-      ) {
-        return
-      }
-      onClose()
-    }
-
-    document.addEventListener('click', handleDocumentClick)
-    return () => {
-      document.removeEventListener('click', handleDocumentClick)
-    }
-  }, [open, onClose])
+  useClickOutside({
+    active: open,
+    ignoreSelector: '[role="dialog"], [data-testid="overlay-backdrop"], [data-noise-trigger="true"]',
+    onOutsideClick: onClose,
+  })
 
   return (
-    <ResponsiveOverlay
-      open={open}
-      onClose={onClose}
-      ariaLabel="柔和底噪微調"
-      anchorAlign="right"
-    >
+    <ResponsiveOverlay open={open} onClose={onClose} ariaLabel="柔和底噪微調">
       <div className="flex flex-col">
         <h2 className="text-[13px] md:text-[14px] font-medium tracking-[0.04em] text-[rgba(220,224,234,0.85)] mb-3.5">
           柔和底噪微調
@@ -147,11 +128,11 @@ export function NoisePanel({
                 className="min-h-[44px] px-3 rounded-full text-[13px] md:text-[14px] transition-colors flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
                 style={{
                   backgroundColor: selected
-                    ? `${accentColor}24`
+                    ? hexToRgba(accentColor, 0.14)
                     : 'rgba(220, 224, 234, 0.04)',
-                  color: selected ? accentColor : 'rgba(220, 224, 234, 0.58)',
+                  color: selected ? accentColor : 'rgba(220, 224, 234, 0.52)',
                   border: selected
-                    ? `1px solid ${accentColor}66`
+                    ? `1px solid ${hexToRgba(accentColor, 0.4)}`
                     : '1px solid rgba(220, 224, 234, 0.08)',
                   fontWeight: selected ? 500 : 400,
                 }}
@@ -170,14 +151,14 @@ export function NoisePanel({
           <div className="flex items-center justify-between">
             <label
               htmlFor={sliderId}
-              className="text-[12px] leading-4 font-medium text-[rgba(220,224,234,0.68)]"
+              className="text-[12px] leading-4 font-medium text-[rgba(220,224,234,0.52)]"
             >
               底噪疊加比例
             </label>
             <span
               className="font-numeric text-[12px] leading-4 font-medium"
               style={{
-                color: isOff ? 'rgba(220, 224, 234, 0.42)' : accentColor,
+                color: isOff ? 'rgba(220, 224, 234, 0.30)' : accentColor,
               }}
             >
               {levelPercent}%
@@ -196,7 +177,7 @@ export function NoisePanel({
             onChange={onNoiseLevelChange}
           />
 
-          <p className="text-[12px] leading-4 text-[rgba(220,224,234,0.42)]">
+          <p className="text-[12px] leading-4 text-[rgba(220,224,234,0.52)]">
             由主音量統一控制整體大小
           </p>
         </div>
