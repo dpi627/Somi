@@ -222,7 +222,9 @@ export function BreathingOrb({
     ? `暫停播放 ${trackLabel}`
     : isLoading
       ? `正在準備 ${trackLabel}`
-      : ORB_HINTS.idle
+      : isCompleted
+        ? ORB_HINTS.completed
+        : ORB_HINTS.idle
 
   const outerGradient = `radial-gradient(circle at 50% 50%, ${hexToRgba(accentColor, isCompleted ? 0.16 : 0.28)} 0%, ${hexToRgba(accentColor, isCompleted ? 0.08 : 0.14)} 42%, ${hexToRgba(auraSecondary, 0.06)} 68%, rgba(8, 10, 15, 0) 100%)`
   const coreGradient = `radial-gradient(circle at 48% 44%, ${hexToRgba(accentColor, isCompleted ? 0.2 : 0.36)} 0%, ${hexToRgba(accentColor, 0.14)} 52%, ${hexToRgba(auraSecondary, 0.06)} 78%, rgba(8, 10, 15, 0) 100%)`

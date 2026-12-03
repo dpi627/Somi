@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SoundEngine } from './audio/soundEngine'
 import { WebAudioSoundEngine } from './audio/webAudioSoundEngine'
 import { BreathingOrb } from './components/BreathingOrb'
 import { ControlDock } from './components/ControlDock'
 import { NoisePanel, NoiseTriggerButton } from './components/NoisePanel'
+import { TimerPanel, TimerTriggerButton } from './components/TimerPanel'
 import { TrackSwipeDots, TrackSwitcher } from './components/TrackSwitcher'
 import { VolumeControl } from './components/VolumeControl'
 import {
   BRAND_NAME,
+  GOODNIGHT_COPY,
   ORB_HINTS,
   TRACKS,
   TRACK_BY_ID,
   getGreetingForDate,
 } from './data/copy'
+import { useSleepTimer } from './hooks/useSleepTimer'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
 import {
   DEFAULT_PREFERENCES,
@@ -54,6 +57,28 @@ export function SomiApp({
   const [noiseLevel, setNoiseLevel] = useState<number>(DEFAULT_PREFERENCES.noiseLevel)
   const [activePanel, setActivePanel] = useState<ActivePanel>(initialActivePanel)
   const [greeting, setGreeting] = useState<string>(() => getGreetingForDate(new Date()))
+  const completingTimerRef = useRef(false)
+  const isPlaying = status === 'playing' || status === 'zen'
+
+  const handleTimerComplete = useCallback(() => {
+    completingTimerRef.current = true
+    setStatus('completed')
+    void engine.pause({ fadeOutSec: 1.5 })
+  }, [engine])
+
+  const {
+    timerMinutes,
+    remainingSeconds,
+    sleepComputerOnEnd,
+    selectTimer,
+    toggleSleepComputerOnEnd,
+    cancelFadeIfScheduled,
+  } = useSleepTimer({
+    engine,
+    platform: activePlatform,
+    isPlaying,
+    onComplete: handleTimerComplete,
+  })
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -68,12 +93,21 @@ export function SomiApp({
   useEffect(() => {
     const unsubscribe = engine.subscribe((event) => {
       if (event.type === 'loading') {
+        completingTimerRef.current = false
         setTrackId(event.trackId)
         setStatus('loading')
       } else if (event.type === 'playing') {
+        completingTimerRef.current = false
         setTrackId(event.trackId)
         setStatus('playing')
-      } else if (event.type === 'paused' || event.type === 'error') {
+      } else if (event.type === 'paused') {
+        if (completingTimerRef.current) {
+          completingTimerRef.current = false
+          return
+        }
+        setStatus((prev) => (prev === 'completed' ? 'completed' : 'idle'))
+      } else if (event.type === 'error') {
+        completingTimerRef.current = false
         setStatus('idle')
       }
     })
@@ -90,8 +124,16 @@ export function SomiApp({
   }, [soundEngine])
 
   const activeTrack = TRACK_BY_ID[trackId]
-  const isPlaying = status === 'playing' || status === 'zen'
   const isDimmed = status === 'zen'
+
+  const pausePlayback = useCallback(() => {
+    cancelFadeIfScheduled()
+    void engine.pause({ fadeOutSec: 1.5 })
+  }, [cancelFadeIfScheduled, engine])
+
+  const startPlayback = useCallback(() => {
+    void engine.play(trackId, { fadeInSec: 1.5 })
+  }, [engine, trackId])
 
   const handleSelectTrack = (nextId: TrackId) => {
     if (nextId === trackId) return
@@ -110,9 +152,9 @@ export function SomiApp({
 
   const handleToggleOrb = () => {
     if (isPlaying || status === 'loading') {
-      void engine.pause({ fadeOutSec: 1.5 })
+      pausePlayback()
     } else {
-      void engine.play(trackId, { fadeInSec: 1.5 })
+      startPlayback()
     }
   }
 
@@ -137,6 +179,14 @@ export function SomiApp({
 
   const handleCloseNoisePanel = () => {
     setActivePanel((current) => (current === 'noise' ? 'none' : current))
+  }
+
+  const handleToggleTimerPanel = () => {
+    setActivePanel((current) => (current === 'timer' ? 'none' : 'timer'))
+  }
+
+  const handleCloseTimerPanel = () => {
+    setActivePanel((current) => (current === 'timer' ? 'none' : current))
   }
 
   const handleNoiseTypeChange = (nextType: NoiseType) => {
@@ -204,7 +254,7 @@ export function SomiApp({
           onSwipeNext={() => cycleTrack(1)}
         />
         <TrackSwipeDots activeTrackId={trackId} dimmed={isDimmed} />
-        {!isPlaying && (
+        {!isPlaying && status !== 'completed' && (
           <p
             aria-hidden="true"
             className="md:hidden mt-3 text-[13px] font-normal tracking-[0.04em] text-[rgba(220,224,234,0.68)] transition-opacity duration-700"
@@ -213,13 +263,24 @@ export function SomiApp({
             {activeTrack.title} · {activeTrack.subtitle}
           </p>
         )}
-        <p
-          aria-live="polite"
-          className={`${isPlaying ? 'mt-4 md:mt-6' : 'mt-2 md:mt-6'} text-[12px] font-light leading-5 tracking-[0.04em] text-[rgba(220,224,234,0.52)] transition-opacity duration-700`}
-          style={{ opacity: isDimmed ? 0.12 : 1 }}
-        >
-          {captionText}
-        </p>
+        {status === 'completed' ? (
+          <div aria-live="polite" className="mt-6 flex flex-col items-center gap-1.5 text-center">
+            <p className="text-[14px] md:text-[15px] font-light leading-6 tracking-[0.06em] text-[rgba(220,224,234,0.85)]">
+              {GOODNIGHT_COPY.title}
+            </p>
+            <p className="text-[12px] font-light leading-5 tracking-[0.04em] text-[rgba(220,224,234,0.52)]">
+              {GOODNIGHT_COPY.subtitle}
+            </p>
+          </div>
+        ) : (
+          <p
+            aria-live="polite"
+            className={`${isPlaying ? 'mt-4 md:mt-6' : 'mt-2 md:mt-6'} text-[12px] font-light leading-5 tracking-[0.04em] text-[rgba(220,224,234,0.52)] transition-opacity duration-700`}
+            style={{ opacity: isDimmed ? 0.12 : 1 }}
+          >
+            {captionText}
+          </p>
+        )}
       </main>
 
       {/* Bottom Floating Control Dock */}
@@ -238,6 +299,17 @@ export function SomiApp({
             onToggleMute={handleToggleMute}
           />
         }
+        timerSlot={
+          <TimerTriggerButton
+            timerMinutes={timerMinutes}
+            remainingSeconds={remainingSeconds}
+            isOpen={activePanel === 'timer'}
+            isDesktop={activePlatform.isDesktop}
+            sleepComputerOnEnd={sleepComputerOnEnd}
+            accentColor={activeTrack.accent}
+            onToggle={handleToggleTimerPanel}
+          />
+        }
         noiseSlot={
           <NoiseTriggerButton
             open={activePanel === 'noise'}
@@ -247,15 +319,27 @@ export function SomiApp({
           />
         }
         overlaySlot={
-          <NoisePanel
-            open={activePanel === 'noise'}
-            noiseType={noiseType}
-            noiseLevel={noiseLevel}
-            accentColor={activeTrack.accent}
-            onClose={handleCloseNoisePanel}
-            onNoiseTypeChange={handleNoiseTypeChange}
-            onNoiseLevelChange={handleNoiseLevelChange}
-          />
+          <>
+            <TimerPanel
+              open={activePanel === 'timer'}
+              onClose={handleCloseTimerPanel}
+              timerMinutes={timerMinutes}
+              onSelectTimer={selectTimer}
+              isDesktop={activePlatform.isDesktop}
+              sleepComputerOnEnd={sleepComputerOnEnd}
+              onToggleSleepComputer={toggleSleepComputerOnEnd}
+              accentColor={activeTrack.accent}
+            />
+            <NoisePanel
+              open={activePanel === 'noise'}
+              noiseType={noiseType}
+              noiseLevel={noiseLevel}
+              accentColor={activeTrack.accent}
+              onClose={handleCloseNoisePanel}
+              onNoiseTypeChange={handleNoiseTypeChange}
+              onNoiseLevelChange={handleNoiseLevelChange}
+            />
+          </>
         }
       />
     </div>
