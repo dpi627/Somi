@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMediaSessionBridge } from './audio/mediaSessionBridge'
 import type { SoundEngine } from './audio/soundEngine'
 import { WebAudioSoundEngine } from './audio/webAudioSoundEngine'
+import { AboutModal } from './components/AboutModal'
 import { BreathingOrb } from './components/BreathingOrb'
 import { ControlDock } from './components/ControlDock'
+import { FramelessHeader } from './components/FramelessHeader'
 import { NoisePanel, NoiseTriggerButton } from './components/NoisePanel'
 import { TimerPanel, TimerTriggerButton } from './components/TimerPanel'
 import { TrackSwipeDots, TrackSwitcher } from './components/TrackSwitcher'
@@ -318,6 +320,14 @@ export function SomiApp({
     setActivePanel((current) => (current === 'timer' ? 'none' : current))
   }
 
+  const handleToggleAboutModal = () => {
+    setActivePanel((current) => (current === 'about' ? 'none' : 'about'))
+  }
+
+  const handleCloseAboutModal = () => {
+    setActivePanel((current) => (current === 'about' ? 'none' : current))
+  }
+
   const handleNoiseTypeChange = (nextType: NoiseType) => {
     setNoiseType(nextType)
     engine.setNoise(nextType, noiseLevel)
@@ -359,17 +369,50 @@ export function SomiApp({
 
       {/* Top Header with 36px reserved desktop drag space */}
       <header
-        className={`relative z-10 w-full px-6 md:px-9 pt-6 md:pt-9 flex flex-col gap-1.5 transition-opacity ${isDimmed ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
+        className={`relative z-10 w-full flex flex-col transition-opacity ${isDimmed ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
         style={{ opacity: isDimmed ? 0.12 : 1 }}
       >
-        <div className="flex items-center justify-between min-h-[28px]">
-          <span className="font-brand text-[18px] md:text-[20px] font-light tracking-[0.18em] text-[rgba(220,224,234,0.85)]">
-            {BRAND_NAME}
-          </span>
+        <div
+          data-testid="top-breathing-space"
+          className="w-full h-9 min-h-[36px] shrink-0"
+        >
+          <FramelessHeader platform={activePlatform} />
         </div>
-        <p className="text-[14px] md:text-[15px] font-light leading-[1.65] tracking-[0.04em] text-[rgba(220,224,234,0.52)]">
-          {greeting}
-        </p>
+        <div className="px-6 md:px-9 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between min-h-[44px]">
+            <span className="font-brand text-[18px] md:text-[20px] font-light tracking-[0.18em] text-[rgba(220,224,234,0.85)]">
+              {BRAND_NAME}
+            </span>
+            <button
+              type="button"
+              data-about-trigger="true"
+              onClick={handleToggleAboutModal}
+              aria-label="關於 Somi"
+              aria-expanded={activePanel === 'about'}
+              aria-haspopup="dialog"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center opacity-35 hover:opacity-75 focus-visible:opacity-90 transition-opacity cursor-pointer text-[rgba(220,224,234,0.85)] hover:bg-[rgba(220,224,234,0.06)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="none"
+                className="w-[18px] h-[18px]"
+              >
+                <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.4" />
+                <path
+                  d="M10 9.25v4.25"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+                <circle cx="10" cy="6.5" r="0.85" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+          <p className="text-[14px] md:text-[15px] font-light leading-[1.65] tracking-[0.04em] text-[rgba(220,224,234,0.52)]">
+            {greeting}
+          </p>
+        </div>
       </header>
 
       {/* Central Breathing Orb */}
@@ -472,6 +515,12 @@ export function SomiApp({
             />
           </>
         }
+      />
+
+      <AboutModal
+        open={activePanel === 'about'}
+        accentColor={activeTrack.accent}
+        onClose={handleCloseAboutModal}
       />
     </div>
   )

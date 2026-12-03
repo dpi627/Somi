@@ -64,8 +64,25 @@ export const GOODNIGHT_COPY = {
   subtitle: '願這段靜謐陪伴你安穩入眠 · 輕觸光球可再次開始',
 } as const
 
+export interface ShortcutHint {
+  keys: string
+  label: string
+}
+
 export const ABOUT_COPY = {
   title: '關於 Somi',
-  summary: '低刺激夜間陪伴與即時聲學環境音景，結合 ≤ 4 kHz 柔和低通濾波與平滑淡變，減少突兀聲響與刺眼光害。',
+  acousticHeading: '聲學設計原則',
+  summary:
+    '採即時聲學合成環境音景並支援疊加粉紅／布朗噪音，全路徑套用 ≤ 4 kHz 柔和低通濾波、統一響度與防削波保護，並以 1.5 秒平滑淡變與最後 60 秒指數淡出避免突兀聲響與刺眼光害。',
+  shortcutsHeading: '鍵盤快捷鍵',
+  shortcuts: [
+    { keys: 'Space', label: '播放／暫停' },
+    { keys: '← / →', label: '切換上一首／下一首音景' },
+    { keys: '↑ / ↓', label: '微調主音量（±5%）' },
+    { keys: 'M', label: '靜音切換' },
+    { keys: 'Z', label: '手動進出 Zen Mode' },
+    { keys: 'Esc', label: '關閉彈出面板與視窗' },
+  ] satisfies readonly ShortcutHint[],
+  disclaimerHeading: 'General Wellness 合規聲明',
   disclaimer: '本應用僅提供放鬆與營造睡眠氛圍之用，非醫療器材，亦不具診斷或治療失眠之功效。',
 } as const
