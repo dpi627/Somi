@@ -275,4 +275,48 @@ describe('SomiApp Media Session & keep-alive integration', () => {
     expect(registeredEvents).not.toContain('beforeinstallprompt')
     expect(screen.queryByText(/安裝|加入主畫面/i)).not.toBeInTheDocument()
   })
+
+  it('pauses silent keep-alive and sets playbackState to paused on timer completion, and cancels scheduled fade on Media Session pause', async () => {
+    const { mediaSessionMock, handlers, audioInstances } = installBrowserMediaMocks()
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    const soundEngine = new FakeSoundEngine()
+
+    render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
+
+    // Select 15-minute timer, start playback, advance into final 60s window
+    await user.click(screen.getByRole('button', { name: /睡眠計時器/i }))
+    await user.click(screen.getByRole('button', { name: '15 分' }))
+    await user.click(screen.getByRole('button', { name: /輕觸光球開始陪伴/i }))
+
+    expect(mediaSessionMock.playbackState).toBe('playing')
+    expect(audioInstances[0].play).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      vi.advanceTimersByTime(14 * 60 * 1000)
+    })
+    expect(soundEngine.sleepFadeCalls).toEqual([60])
+
+    // Media Session pause during fade window cancels scheduled sleep fade cleanly
+    act(() => {
+      handlers.get('pause')?.({ action: 'pause' })
+    })
+    expect(soundEngine.cancelSleepFadeCount).toBe(1)
+    expect(mediaSessionMock.playbackState).toBe('paused')
+    expect(audioInstances[0].pause).toHaveBeenCalledTimes(1)
+
+    // Resume via Media Session play and let remaining 60s complete
+    act(() => {
+      handlers.get('play')?.({ action: 'play' })
+    })
+    expect(mediaSessionMock.playbackState).toBe('playing')
+    expect(audioInstances[0].play).toHaveBeenCalledTimes(2)
+
+    act(() => {
+      vi.advanceTimersByTime(60 * 1000)
+    })
+
+    expect(screen.getByText('晚安，夜深了')).toBeInTheDocument()
+    expect(mediaSessionMock.playbackState).toBe('paused')
+    expect(audioInstances[0].pause).toHaveBeenCalledTimes(2)
+  })
 })
