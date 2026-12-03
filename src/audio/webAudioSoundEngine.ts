@@ -14,6 +14,8 @@ import { createBrownNoiseBuffer, createPinkNoiseBuffer } from './noiseGenerator'
 import type { SoundEngine, SoundEngineEvent } from './soundEngine'
 import type { TrackSource, TrackSourceFactory } from './trackSource'
 import { createDeepMistTrack } from './tracks/deepMist'
+import { createQuietRainTrack } from './tracks/quietRain'
+import { createSlowTideTrack } from './tracks/slowTide'
 
 const MASTER_LOWPASS_HZ = 3800
 const NOISE_HEADROOM = 0.35
@@ -41,6 +43,11 @@ interface ActiveTrackState {
   gainNode: GainNodeLike
 }
 
+interface FadingTrackEntry {
+  track: ActiveTrackState
+  timer: ReturnType<typeof setTimeout>
+}
+
 export class WebAudioSoundEngine implements SoundEngine {
   private readonly createAudioContext: AudioContextFactory
   private readonly trackFactories: Partial<Record<TrackId, TrackSourceFactory>>
@@ -66,12 +73,14 @@ export class WebAudioSoundEngine implements SoundEngine {
   private isPlaying = false
   private operationToken = 0
   private stopTimer: ReturnType<typeof setTimeout> | null = null
-  private crossfadeTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly fadingOutTracks = new Set<FadingTrackEntry>()
 
   constructor(options: WebAudioSoundEngineOptions = {}) {
     this.createAudioContext = options.createAudioContext ?? createBrowserAudioContext
     this.trackFactories = {
       'deep-mist': createDeepMistTrack,
+      'slow-tide': createSlowTideTrack,
+      'quiet-rain': createQuietRainTrack,
       ...options.trackSources,
     }
   }
@@ -79,7 +88,8 @@ export class WebAudioSoundEngine implements SoundEngine {
   async play(trackId: TrackId, options?: { fadeInSec?: number }): Promise<void> {
     const fadeInSec = options?.fadeInSec ?? DEFAULT_FADE_SEC
     const token = ++this.operationToken
-    this.clearPendingTimers()
+    this.clearStopTimer()
+    this.disposeFadingOutTracks()
 
     const factory = this.trackFactories[trackId]
     if (!factory) {
@@ -138,7 +148,7 @@ export class WebAudioSoundEngine implements SoundEngine {
   async pause(options?: { fadeOutSec?: number }): Promise<void> {
     const fadeOutSec = options?.fadeOutSec ?? DEFAULT_FADE_SEC
     const token = ++this.operationToken
-    this.clearPendingTimers()
+    this.clearStopTimer()
     this.isPlaying = false
 
     const ctx = this.ctx
@@ -178,6 +188,7 @@ export class WebAudioSoundEngine implements SoundEngine {
         trackToStop.gainNode.disconnect()
         this.activeTrack = null
       }
+      this.disposeFadingOutTracks()
       this.stopNoiseSource()
     }, Math.ceil((fadeOutSec + 0.06) * 1000))
   }
@@ -196,7 +207,7 @@ export class WebAudioSoundEngine implements SoundEngine {
     }
 
     const token = ++this.operationToken
-    this.clearPendingTimers()
+    this.clearStopTimer()
 
     try {
       const ctx = await this.ensureAudioGraph()
@@ -232,10 +243,15 @@ export class WebAudioSoundEngine implements SoundEngine {
         prevGain.linearRampToValueAtTime(0, now + Math.max(0.01, crossfadeSec))
         previousTrack.source.stop(now + crossfadeSec + 0.05)
 
-        this.crossfadeTimer = setTimeout(() => {
-          previousTrack.source.dispose()
-          previousTrack.gainNode.disconnect()
-        }, Math.ceil((crossfadeSec + 0.06) * 1000))
+        const entry: FadingTrackEntry = {
+          track: previousTrack,
+          timer: setTimeout(() => {
+            this.fadingOutTracks.delete(entry)
+            previousTrack.source.dispose()
+            previousTrack.gainNode.disconnect()
+          }, Math.ceil((crossfadeSec + 0.06) * 1000)),
+        }
+        this.fadingOutTracks.add(entry)
       }
 
       this.emit({ type: 'playing', trackId })
@@ -297,7 +313,8 @@ export class WebAudioSoundEngine implements SoundEngine {
 
   dispose(): void {
     this.operationToken += 1
-    this.clearPendingTimers()
+    this.clearStopTimer()
+    this.disposeFadingOutTracks()
     this.isPlaying = false
 
     if (this.activeTrack) {
@@ -440,15 +457,20 @@ export class WebAudioSoundEngine implements SoundEngine {
     }
   }
 
-  private clearPendingTimers(): void {
+  private clearStopTimer(): void {
     if (this.stopTimer !== null) {
       clearTimeout(this.stopTimer)
       this.stopTimer = null
     }
-    if (this.crossfadeTimer !== null) {
-      clearTimeout(this.crossfadeTimer)
-      this.crossfadeTimer = null
+  }
+
+  private disposeFadingOutTracks(): void {
+    for (const entry of this.fadingOutTracks) {
+      clearTimeout(entry.timer)
+      entry.track.source.dispose()
+      entry.track.gainNode.disconnect()
     }
+    this.fadingOutTracks.clear()
   }
 
   private emit(event: SoundEngineEvent): void {
