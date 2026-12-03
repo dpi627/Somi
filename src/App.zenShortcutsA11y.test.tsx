@@ -11,6 +11,11 @@ function parseScaleFromTransform(transform: string): number {
   return match ? Number.parseFloat(match[1]) : 1
 }
 
+function parseTranslateYFromTransform(transform: string): number {
+  const match = transform.match(/translate(?:3d)?\([^,]+,\s*([-\d.]+)px/)
+  return match ? Number.parseFloat(match[1]) : 0
+}
+
 function setDocumentVisibility(state: 'visible' | 'hidden'): void {
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
@@ -518,5 +523,75 @@ describe('SomiApp Zen Mode, keyboard shortcuts, visibility battery saving, and r
       vi.advanceTimersByTime(4_000)
     })
     expect(parseScaleFromTransform(orbCore.style.transform)).toBeCloseTo(1.07, 2)
+  })
+
+  it('animates initial entrance on mount (0.8s power2.out y:12->0, opacity:0->1) without blocking Zen Mode opacity and skips when reduced-motion is active', async () => {
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    const soundEngine = new FakeSoundEngine()
+
+    const { container, unmount } = render(
+      <SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />,
+    )
+
+    const header = screen.getByRole('banner')
+    const dock = screen.getByRole('contentinfo')
+    const entranceGroups = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-entrance-group]'),
+    )
+    expect(entranceGroups.length).toBeGreaterThanOrEqual(3)
+
+    // Header & Dock wrappers keep opacity: 1 while inner entrance groups start at opacity 0, y 12
+    expect(header.style.opacity).toBe('1')
+    expect(dock.style.opacity).toBe('1')
+    for (const el of entranceGroups) {
+      expect(Number.parseFloat(el.style.opacity)).toBeCloseTo(0, 2)
+      expect(parseTranslateYFromTransform(el.style.transform)).toBeCloseTo(12, 1)
+    }
+
+    act(() => {
+      vi.advanceTimersByTime(400)
+    })
+
+    for (const el of entranceGroups) {
+      const midOpacity = Number.parseFloat(el.style.opacity)
+      const midY = parseTranslateYFromTransform(el.style.transform)
+      expect(midOpacity).toBeGreaterThan(0.3)
+      expect(midOpacity).toBeLessThan(0.95)
+      expect(midY).toBeGreaterThan(0.5)
+      expect(midY).toBeLessThan(10)
+    }
+
+    act(() => {
+      vi.advanceTimersByTime(400)
+    })
+
+    for (const el of entranceGroups) {
+      expect(el.style.opacity === '' ? 1 : Number.parseFloat(el.style.opacity)).toBeCloseTo(1, 2)
+      expect(parseTranslateYFromTransform(el.style.transform)).toBeCloseTo(0, 2)
+    }
+
+    // Zen Mode still dims header & dock to 0.12 cleanly after entrance settles
+    await user.click(screen.getByRole('button', { name: /輕觸光球開始陪伴/i }))
+    act(() => {
+      vi.advanceTimersByTime(15_000)
+    })
+    expect(header.style.opacity).toBe('0.12')
+    expect(dock.style.opacity).toBe('0.12')
+
+    unmount()
+
+    // Reduced motion skips initial entrance y/opacity animation
+    mockMatchMedia(true)
+    const reducedRender = render(
+      <SomiApp soundEngine={new FakeSoundEngine()} platform={new FakePlatformAdapter(false)} />,
+    )
+    const reducedGroups = Array.from(
+      reducedRender.container.querySelectorAll<HTMLElement>('[data-entrance-group]'),
+    )
+    expect(reducedGroups.length).toBeGreaterThanOrEqual(3)
+    for (const el of reducedGroups) {
+      expect(el.style.opacity).toBe('')
+      expect(el.style.transform).toBe('')
+    }
   })
 })

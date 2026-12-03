@@ -1,5 +1,6 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { ABOUT_COPY } from '../data/copy'
+import { useClickOutside } from '../hooks/useClickOutside'
 
 export interface AboutModalProps {
   open: boolean
@@ -13,6 +14,14 @@ export interface AboutModalProps {
  */
 export function AboutModal({ open, accentColor, onClose }: AboutModalProps) {
   const titleId = useId()
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useClickOutside({
+    active: open,
+    ignoreSelector: '[role="dialog"], [data-testid="about-backdrop"], [data-about-trigger="true"]',
+    onOutsideClick: onClose,
+  })
 
   useEffect(() => {
     if (!open) return
@@ -20,30 +29,15 @@ export function AboutModal({ open, accentColor, onClose }: AboutModalProps) {
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        onClose()
+        onCloseRef.current()
       }
-    }
-
-    function handleDocumentClick(event: MouseEvent): void {
-      const target = event.target as Element | null
-      if (!target) return
-      if (
-        target.closest(
-          '[role="dialog"], [data-testid="about-backdrop"], [data-about-trigger="true"]',
-        )
-      ) {
-        return
-      }
-      onClose()
     }
 
     document.addEventListener('keydown', handleKeyDown)
-    document.addEventListener('click', handleDocumentClick)
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
-      document.removeEventListener('click', handleDocumentClick)
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
@@ -78,7 +72,7 @@ export function AboutModal({ open, accentColor, onClose }: AboutModalProps) {
             type="button"
             onClick={onClose}
             aria-label="關閉關於視窗"
-            className="w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-[rgba(220,224,234,0.52)] hover:text-[rgba(220,224,234,0.85)] hover:bg-[rgba(220,224,234,0.06)] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-[rgba(220,224,234,0.52)] hover:text-[rgba(220,224,234,0.85)] hover:bg-[rgba(220,224,234,0.08)] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
           >
             <svg
               aria-hidden="true"
@@ -104,7 +98,7 @@ export function AboutModal({ open, accentColor, onClose }: AboutModalProps) {
             >
               {ABOUT_COPY.acousticHeading}
             </h3>
-            <p className="text-[13px] font-light leading-[1.7] text-[rgba(220,224,234,0.68)]">
+            <p className="text-[13px] font-light leading-[1.7] text-[rgba(220,224,234,0.52)]">
               {ABOUT_COPY.summary}
             </p>
           </section>
@@ -122,14 +116,14 @@ export function AboutModal({ open, accentColor, onClose }: AboutModalProps) {
                   key={shortcut.keys}
                   className="flex items-center justify-between gap-3 py-1 text-[13px]"
                 >
-                  <span className="font-light text-[rgba(220,224,234,0.68)]">
+                  <span className="font-light text-[rgba(220,224,234,0.52)]">
                     {shortcut.label}
                   </span>
                   <kbd
-                    className="font-numeric px-2 py-0.5 rounded-md text-[11px] tracking-[0.04em] text-[rgba(220,224,234,0.82)] shrink-0"
+                    className="font-numeric px-2 py-0.5 rounded-md text-[11px] tracking-[0.04em] text-[rgba(220,224,234,0.85)] shrink-0"
                     style={{
                       backgroundColor: 'rgba(18, 22, 32, 0.72)',
-                      border: '1px solid rgba(220, 224, 234, 0.14)',
+                      border: '1px solid rgba(220, 224, 234, 0.18)',
                     }}
                   >
                     {shortcut.keys}
@@ -146,7 +140,7 @@ export function AboutModal({ open, accentColor, onClose }: AboutModalProps) {
             <h3 className="text-[12px] font-medium tracking-[0.06em] text-[rgba(220,224,234,0.52)]">
               {ABOUT_COPY.disclaimerHeading}
             </h3>
-            <p className="text-[12px] font-light leading-[1.65] text-[rgba(220,224,234,0.58)]">
+            <p className="text-[12px] font-light leading-[1.65] text-[rgba(220,224,234,0.52)]">
               {ABOUT_COPY.disclaimer}
             </p>
           </section>

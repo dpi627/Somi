@@ -1,15 +1,16 @@
 import gsap from 'gsap'
 import { useEffect, useRef, type MouseEvent, type PointerEvent, type TouchEvent } from 'react'
-import { ORB_HINTS } from '../data/copy'
+import { ORB_HINTS, TRACKS, TRACK_BY_ID } from '../data/copy'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
-import type { AppStatus } from '../types/somi'
+import { useTrackCrossfade } from '../hooks/useTrackCrossfade'
+import type { AppStatus, TrackId } from '../types/somi'
+import { hexToRgba } from '../utils/colorAndMath'
 
 const SWIPE_THRESHOLD_PX = 48
 
 export interface BreathingOrbProps {
   status: AppStatus
-  accentColor: string
-  auraSecondary: string
+  trackId: TrackId
   trackLabel: string
   reducedMotion?: boolean
   onToggle: () => void
@@ -17,21 +18,9 @@ export interface BreathingOrbProps {
   onSwipeNext?: () => void
 }
 
-function hexToRgba(hex: string, alpha: number): string {
-  const cleaned = hex.replace('#', '')
-  const r = Number.parseInt(cleaned.slice(0, 2), 16)
-  const g = Number.parseInt(cleaned.slice(2, 4), 16)
-  const b = Number.parseInt(cleaned.slice(4, 6), 16)
-  if ([r, g, b].some(Number.isNaN)) {
-    return `rgba(201, 169, 126, ${alpha})`
-  }
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
 export function BreathingOrb({
   status,
-  accentColor,
-  auraSecondary,
+  trackId,
   trackLabel,
   reducedMotion,
   onToggle,
@@ -40,7 +29,12 @@ export function BreathingOrb({
 }: BreathingOrbProps) {
   const detectedReducedMotion = usePrefersReducedMotion()
   const isReducedMotion = reducedMotion ?? detectedReducedMotion
+  const orbRef = useRef<HTMLButtonElement>(null)
   const coreRef = useRef<HTMLSpanElement>(null)
+  const activeTrack = TRACK_BY_ID[trackId]
+  const accentColor = activeTrack.accent
+
+  useTrackCrossfade(orbRef, trackId, isReducedMotion)
   const gestureRef = useRef<{
     active: boolean
     source: 'pointer' | 'touch' | null
@@ -202,7 +196,7 @@ export function BreathingOrb({
           tl.to(core, { scale: 1, duration: 6, ease: 'sine.inOut' })
         }
       } else {
-        gsap.set(core, { scale: 1, opacity: isCompleted ? 0.55 : 1 })
+        gsap.set(core, { scale: 1, opacity: isCompleted ? 0.35 : 1 })
       }
     }, core)
 
@@ -221,11 +215,9 @@ export function BreathingOrb({
         ? ORB_HINTS.completed
         : ORB_HINTS.idle
 
-  const outerGradient = `radial-gradient(circle at 50% 50%, ${hexToRgba(accentColor, isCompleted ? 0.16 : 0.28)} 0%, ${hexToRgba(accentColor, isCompleted ? 0.08 : 0.14)} 42%, ${hexToRgba(auraSecondary, 0.06)} 68%, rgba(8, 10, 15, 0) 100%)`
-  const coreGradient = `radial-gradient(circle at 48% 44%, ${hexToRgba(accentColor, isCompleted ? 0.2 : 0.36)} 0%, ${hexToRgba(accentColor, 0.14)} 52%, ${hexToRgba(auraSecondary, 0.06)} 78%, rgba(8, 10, 15, 0) 100%)`
-
   return (
     <button
+      ref={orbRef}
       type="button"
       onClick={handleClick}
       onPointerDown={handlePointerDown}
@@ -239,7 +231,7 @@ export function BreathingOrb({
       data-status={status}
       data-orb-button="true"
       data-reduced-motion={isReducedMotion ? 'true' : 'false'}
-      className="group relative flex items-center justify-center rounded-full w-[58vw] h-[58vw] min-w-[200px] min-h-[200px] max-w-[280px] max-h-[280px] md:w-[260px] md:h-[260px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)] cursor-pointer select-none touch-pan-y"
+      className={`group relative flex items-center justify-center rounded-full w-[56vw] h-[56vw] min-w-[200px] min-h-[200px] ${isPlaying ? 'md:w-[280px] md:h-[280px]' : 'md:w-[260px] md:h-[260px]'} focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)] cursor-pointer select-none touch-pan-y`}
     >
       {isLoading && (
         <span
@@ -265,31 +257,53 @@ export function BreathingOrb({
 
       <span
         aria-hidden="true"
+        data-testid="orb-outer"
         className="pointer-events-none absolute inset-0 rounded-full transition-opacity duration-[1200ms]"
         style={{
-          background: outerGradient,
-          opacity: isCompleted ? 0.45 : 1,
+          opacity: isCompleted ? 0.35 : 1,
         }}
-      />
+      >
+        {TRACKS.map((track) => (
+          <span
+            key={track.id}
+            data-orb-outer-layer=""
+            data-track-layer={track.id}
+            className="pointer-events-none absolute inset-0 rounded-full"
+            style={{
+              background: `radial-gradient(circle at 50% 50%, ${hexToRgba(track.accent, 0.28)} 0%, ${hexToRgba(track.accent, 0.14)} 42%, ${hexToRgba(track.auraSecondary, 0.06)} 68%, rgba(8, 10, 15, 0) 100%)`,
+            }}
+          />
+        ))}
+      </span>
 
       <span
         ref={coreRef}
         data-testid="orb-core"
         className="relative flex items-center justify-center w-[72%] h-[72%] rounded-full"
         style={{
-          background: coreGradient,
-          opacity: isCompleted ? 0.55 : 1,
-          transition: 'background 1200ms ease-in-out',
+          opacity: isCompleted ? 0.35 : 1,
         }}
       >
+        {TRACKS.map((track) => (
+          <span
+            key={track.id}
+            aria-hidden="true"
+            data-orb-core-layer=""
+            data-track-layer={track.id}
+            className="pointer-events-none absolute inset-0 rounded-full"
+            style={{
+              background: `radial-gradient(circle at 48% 44%, ${hexToRgba(track.accent, 0.36)} 0%, ${hexToRgba(track.accent, 0.14)} 52%, ${hexToRgba(track.auraSecondary, 0.06)} 78%, rgba(8, 10, 15, 0) 100%)`,
+            }}
+          />
+        ))}
         <svg
           data-eyes={eyeState}
           aria-hidden="true"
           viewBox="0 0 80 28"
           fill="none"
-          className={`w-20 h-7 transition-opacity ${isZen ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
+          className={`relative z-10 w-20 h-7 transition-opacity ${isZen ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
           style={{
-            color: 'rgba(235, 228, 216, 0.44)',
+            color: 'rgba(220, 224, 234, 0.42)',
             opacity: isZen ? 0 : 1,
           }}
         >

@@ -16,10 +16,16 @@ describe('ResponsiveOverlay', () => {
 
     expect(screen.getByRole('dialog', { name: '測試面板' })).toBeInTheDocument()
 
+    const backdrop = screen.getByTestId('overlay-backdrop')
+    const dialog = screen.getByRole('dialog', { name: '測試面板' })
+    expect(backdrop.className).toContain('z-30')
+    expect(backdrop.className).toContain('md:z-10')
+    expect(dialog.className).toContain('z-40')
+
     await user.click(screen.getByRole('button', { name: '內部選項' }))
     expect(onClose).not.toHaveBeenCalled()
 
-    await user.click(screen.getByTestId('overlay-backdrop'))
+    await user.click(backdrop)
     expect(onClose).toHaveBeenCalledTimes(1)
 
     await user.keyboard('{Escape}')

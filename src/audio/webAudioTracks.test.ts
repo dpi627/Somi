@@ -274,4 +274,68 @@ describe('WebAudioSoundEngine three soundscapes & crossfade', () => {
 
     engine.dispose()
   })
+
+  it('stops and disposes previous track and noise source and resets playing state if switchTrack prepare rejects', async () => {
+    const fakeCtx = new FakeAudioContext()
+    const deepMistStop = vi.fn()
+    const deepMistDispose = vi.fn()
+
+    const mockDeepMist: TrackSource = {
+      id: 'deep-mist',
+      prepare: vi.fn(async () => {}),
+      start: vi.fn(),
+      stop: deepMistStop,
+      dispose: deepMistDispose,
+    }
+
+    const failingSlowTideDispose = vi.fn()
+    const failingSlowTide: TrackSource = {
+      id: 'slow-tide',
+      prepare: vi.fn(async () => {
+        throw new Error('Failed to load slow-tide')
+      }),
+      start: vi.fn(),
+      stop: vi.fn(),
+      dispose: failingSlowTideDispose,
+    }
+
+    const engine = new WebAudioSoundEngine({
+      createAudioContext: () => fakeCtx,
+      trackSources: {
+        'deep-mist': () => mockDeepMist,
+        'slow-tide': () => failingSlowTide,
+      },
+    })
+
+    const events: SoundEngineEvent[] = []
+    engine.subscribe((event) => events.push(event))
+
+    engine.setNoise('pink', 0.5)
+    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    expect(fakeCtx.bufferSources).toHaveLength(1)
+    expect(fakeCtx.bufferSources[0].stoppedAt).toBeNull()
+
+    events.length = 0
+    await engine.switchTrack('slow-tide', { crossfadeSec: 1.5 })
+
+    expect(events).toEqual([
+      { type: 'loading', trackId: 'slow-tide', progress: 0 },
+      { type: 'error', message: 'Failed to load slow-tide' },
+    ])
+    expect(deepMistStop).toHaveBeenCalledTimes(1)
+    expect(deepMistDispose).toHaveBeenCalledTimes(1)
+    expect(failingSlowTideDispose).toHaveBeenCalledTimes(1)
+    expect(fakeCtx.bufferSources[0].stoppedAt).not.toBeNull()
+
+    // Master gain must be silenced and next switchTrack must enter fresh play() instead of crossfading
+    const sleepFadeGain = fakeCtx.compressors[0].connectedTo[0] as FakeGainNode
+    const masterGain = sleepFadeGain.connectedTo[0] as FakeGainNode
+    expect(masterGain.gain.value).toBe(0)
+
+    events.length = 0
+    await engine.switchTrack('quiet-rain', { crossfadeSec: 1.5 })
+    expect(events.some((e) => e.type === 'playing' && e.trackId === 'quiet-rain')).toBe(true)
+
+    engine.dispose()
+  })
 })

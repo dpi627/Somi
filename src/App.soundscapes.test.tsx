@@ -232,4 +232,116 @@ describe('SomiApp soundscape switching, swipe, and loading states', () => {
     expect(soundEngine.pauseCalls).toEqual([{ fadeOutSec: 1.5 }])
     expect(orbButton).toHaveAttribute('data-status', 'idle')
   })
+
+  it('crossfades stacked gradient layers on both Ambient Aura and Breathing Orb (outer + core) via 1.2s GSAP power3.inOut, and uses gentle 0.4s opacity fade under reduced motion', async () => {
+    vi.setSystemTime(new Date('2026-01-01T23:00:00'))
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    const soundEngine = new FakeSoundEngine()
+    const platform = new FakePlatformAdapter(false)
+
+    const { container } = render(
+      <SomiApp soundEngine={soundEngine} platform={platform} />,
+    )
+
+    const ambientAura = screen.getByTestId('ambient-aura')
+    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
+
+    const getLayerOpacities = (selector: string) => ({
+      deepMist: Number.parseFloat(
+        (container.querySelector(`${selector}[data-track-layer="deep-mist"]`) as HTMLElement).style
+          .opacity,
+      ),
+      slowTide: Number.parseFloat(
+        (container.querySelector(`${selector}[data-track-layer="slow-tide"]`) as HTMLElement).style
+          .opacity,
+      ),
+      quietRain: Number.parseFloat(
+        (container.querySelector(`${selector}[data-track-layer="quiet-rain"]`) as HTMLElement).style
+          .opacity,
+      ),
+    })
+
+    // Initial state: 3 stacked layers per target (ambient aura, orb outer, orb core)
+    expect(ambientAura.querySelectorAll('[data-aura-layer]')).toHaveLength(3)
+    expect(orbButton.querySelectorAll('[data-orb-outer-layer]')).toHaveLength(3)
+    expect(orbButton.querySelectorAll('[data-orb-core-layer]')).toHaveLength(3)
+
+    for (const selector of ['[data-aura-layer]', '[data-orb-outer-layer]', '[data-orb-core-layer]']) {
+      const initial = getLayerOpacities(selector)
+      expect(initial.deepMist).toBeCloseTo(1, 3)
+      expect(initial.slowTide).toBeCloseTo(0, 3)
+      expect(initial.quietRain).toBeCloseTo(0, 3)
+    }
+
+    // Switch to Slow Tide: smooth 1.2s power3.inOut crossfade on aura, orb outer, and orb core
+    await user.click(screen.getByRole('button', { name: /緩慢潮汐.*Slow Tide/i }))
+
+    for (const selector of ['[data-aura-layer]', '[data-orb-outer-layer]', '[data-orb-core-layer]']) {
+      const atStart = getLayerOpacities(selector)
+      expect(atStart.deepMist).toBeGreaterThan(0.95)
+      expect(atStart.slowTide).toBeLessThan(0.05)
+    }
+
+    act(() => {
+      vi.advanceTimersByTime(600)
+    })
+
+    for (const selector of ['[data-aura-layer]', '[data-orb-outer-layer]', '[data-orb-core-layer]']) {
+      const atMid = getLayerOpacities(selector)
+      expect(atMid.deepMist).toBeGreaterThan(0.3)
+      expect(atMid.deepMist).toBeLessThan(0.7)
+      expect(atMid.slowTide).toBeGreaterThan(0.3)
+      expect(atMid.slowTide).toBeLessThan(0.7)
+    }
+
+    act(() => {
+      vi.advanceTimersByTime(600)
+    })
+
+    for (const selector of ['[data-aura-layer]', '[data-orb-outer-layer]', '[data-orb-core-layer]']) {
+      const atEnd = getLayerOpacities(selector)
+      expect(atEnd.deepMist).toBeCloseTo(0, 2)
+      expect(atEnd.slowTide).toBeCloseTo(1, 2)
+      expect(atEnd.quietRain).toBeCloseTo(0, 2)
+    }
+
+    // Reduced motion: short 0.4s opacity fade without scale/translate
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => true,
+      }),
+    })
+
+    try {
+      const reducedRender = render(
+        <SomiApp soundEngine={new FakeSoundEngine()} platform={new FakePlatformAdapter(false)} />,
+      )
+      const reducedContainer = reducedRender.container
+      const quietRainButtons = reducedRender.getAllByRole('button', { name: /窗邊微雨.*Quiet Rain/i })
+      await user.click(quietRainButtons[quietRainButtons.length - 1])
+
+      act(() => {
+        vi.advanceTimersByTime(400)
+      })
+
+      for (const selector of ['[data-aura-layer]', '[data-orb-outer-layer]', '[data-orb-core-layer]']) {
+        const layer = reducedContainer.querySelector(
+          `${selector}[data-track-layer="quiet-rain"]`,
+        ) as HTMLElement
+        expect(Number.parseFloat(layer.style.opacity)).toBeCloseTo(1, 2)
+        expect(layer.style.transform).toBe('')
+      }
+    } finally {
+      Reflect.deleteProperty(window, 'matchMedia')
+    }
+  })
 })
