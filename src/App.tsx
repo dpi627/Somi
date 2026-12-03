@@ -1,5 +1,6 @@
 import gsap from 'gsap'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useMediaSessionBridge } from './audio/mediaSessionBridge'
 import type { SoundEngine } from './audio/soundEngine'
 import { WebAudioSoundEngine } from './audio/webAudioSoundEngine'
 import { BreathingOrb } from './components/BreathingOrb'
@@ -21,11 +22,13 @@ import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useSleepTimer } from './hooks/useSleepTimer'
 import { useZenMode } from './hooks/useZenMode'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
+import { loadPreferences, savePreferences } from './storage/preferences'
 import {
   DEFAULT_PREFERENCES,
   type ActivePanel,
   type AppStatus,
   type NoiseType,
+  type SomiPreferences,
   type TrackId,
 } from './types/somi'
 
@@ -53,12 +56,13 @@ export function SomiApp({
   const engine = soundEngine ?? ownedEngineRef.current!
   const activePlatform = platform ?? defaultPlatformRef.current!
 
+  const [initialPrefs] = useState<SomiPreferences>(() => loadPreferences())
   const [playStatus, setPlayStatus] = useState<Exclude<AppStatus, 'zen'>>('idle')
-  const [trackId, setTrackId] = useState<TrackId>(DEFAULT_PREFERENCES.trackId)
-  const [masterVolume, setMasterVolume] = useState<number>(DEFAULT_PREFERENCES.masterVolume)
+  const [trackId, setTrackId] = useState<TrackId>(initialPrefs.trackId)
+  const [masterVolume, setMasterVolume] = useState<number>(initialPrefs.masterVolume)
   const [muted, setMuted] = useState<boolean>(false)
-  const [noiseType, setNoiseType] = useState<NoiseType>(DEFAULT_PREFERENCES.noiseType)
-  const [noiseLevel, setNoiseLevel] = useState<number>(DEFAULT_PREFERENCES.noiseLevel)
+  const [noiseType, setNoiseType] = useState<NoiseType>(initialPrefs.noiseType)
+  const [noiseLevel, setNoiseLevel] = useState<number>(initialPrefs.noiseLevel)
   const [activePanel, setActivePanel] = useState<ActivePanel>(initialActivePanel)
   const [greeting, setGreeting] = useState<string>(() => getGreetingForDate(new Date()))
   const completingTimerRef = useRef(false)
@@ -70,6 +74,7 @@ export function SomiApp({
   masterVolumeRef.current = masterVolume
   const mutedRef = useRef(muted)
   mutedRef.current = muted
+  const lastPersistedRef = useRef<SomiPreferences>(initialPrefs)
 
   const isPlaying = playStatus === 'playing'
   const reducedMotion = usePrefersReducedMotion()
@@ -94,7 +99,43 @@ export function SomiApp({
     platform: activePlatform,
     isPlaying,
     onComplete: handleTimerComplete,
+    initialTimerMinutes: initialPrefs.timerMinutes,
   })
+
+  useEffect(() => {
+    if (initialPrefs.masterVolume !== DEFAULT_PREFERENCES.masterVolume) {
+      engine.setMasterVolume(initialPrefs.masterVolume)
+    }
+    if (
+      initialPrefs.noiseType !== DEFAULT_PREFERENCES.noiseType ||
+      initialPrefs.noiseLevel !== DEFAULT_PREFERENCES.noiseLevel
+    ) {
+      engine.setNoise(initialPrefs.noiseType, initialPrefs.noiseLevel)
+    }
+  }, [engine, initialPrefs])
+
+  useEffect(() => {
+    const prev = lastPersistedRef.current
+    if (
+      prev.trackId === trackId &&
+      prev.masterVolume === masterVolume &&
+      prev.noiseType === noiseType &&
+      prev.noiseLevel === noiseLevel &&
+      prev.timerMinutes === timerMinutes
+    ) {
+      return
+    }
+    const nextPrefs: SomiPreferences = {
+      version: 1,
+      trackId,
+      masterVolume,
+      noiseType,
+      noiseLevel,
+      timerMinutes,
+    }
+    lastPersistedRef.current = nextPrefs
+    savePreferences(nextPrefs)
+  }, [trackId, masterVolume, noiseType, noiseLevel, timerMinutes])
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -187,14 +228,35 @@ export function SomiApp({
     [handleSelectTrack],
   )
 
+  const startPlayback = useCallback(() => {
+    void engine.play(trackIdRef.current, { fadeInSec: 1.5 })
+  }, [engine])
+
   const handleToggleOrb = useCallback(() => {
     const currentStatus = playStatusRef.current
     if (currentStatus === 'playing' || currentStatus === 'loading') {
       pausePlayback()
     } else {
-      void engine.play(trackIdRef.current, { fadeInSec: 1.5 })
+      startPlayback()
     }
-  }, [engine, pausePlayback])
+  }, [pausePlayback, startPlayback])
+
+  useMediaSessionBridge({
+    track: activeTrack,
+    isPlaying,
+    onPlay: () => {
+      if (!isPlaying && playStatusRef.current !== 'loading') {
+        startPlayback()
+      }
+    },
+    onPause: () => {
+      if (isPlaying || playStatusRef.current === 'loading') {
+        pausePlayback()
+      }
+    },
+    onPreviousTrack: () => cycleTrack(-1),
+    onNextTrack: () => cycleTrack(1),
+  })
 
   const handleVolumeChange = useCallback(
     (nextVolume: number) => {

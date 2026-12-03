@@ -1,0 +1,24 @@
+{
+  "name": "Somi — 夜間助眠陪伴",
+  "short_name": "Somi",
+  "description": "低刺激夜間陪伴與即時聲學環境音景，協助平緩睡前節奏（僅供放鬆與營造睡眠氛圍之用）。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080A0F",
+  "theme_color": "#080A0F",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
