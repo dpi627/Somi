@@ -1,0 +1,459 @@
+import { DEFAULT_PREFERENCES, type NoiseType, type TrackId } from '../types/somi'
+import {
+  createBrowserAudioContext,
+  type AudioBufferLike,
+  type AudioBufferSourceNodeLike,
+  type AudioContextFactory,
+  type AudioContextLike,
+  type AudioParamLike,
+  type BiquadFilterNodeLike,
+  type DynamicsCompressorNodeLike,
+  type GainNodeLike,
+} from './audioContextFactory'
+import { createBrownNoiseBuffer, createPinkNoiseBuffer } from './noiseGenerator'
+import type { SoundEngine, SoundEngineEvent } from './soundEngine'
+import type { TrackSource, TrackSourceFactory } from './trackSource'
+import { createDeepMistTrack } from './tracks/deepMist'
+
+const MASTER_LOWPASS_HZ = 3800
+const NOISE_HEADROOM = 0.35
+const SLEEP_FADE_FLOOR = 0.0001
+const DEFAULT_FADE_SEC = 1.5
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.max(0, Math.min(1, value))
+}
+
+function cancelAndSetValue(param: AudioParamLike, value: number, now: number): void {
+  param.cancelScheduledValues(now)
+  param.setValueAtTime(value, now)
+}
+
+export interface WebAudioSoundEngineOptions {
+  createAudioContext?: AudioContextFactory
+  trackSources?: Partial<Record<TrackId, TrackSourceFactory>>
+}
+
+interface ActiveTrackState {
+  id: TrackId
+  source: TrackSource
+  gainNode: GainNodeLike
+}
+
+export class WebAudioSoundEngine implements SoundEngine {
+  private readonly createAudioContext: AudioContextFactory
+  private readonly trackFactories: Partial<Record<TrackId, TrackSourceFactory>>
+  private readonly listeners = new Set<(event: SoundEngineEvent) => void>()
+
+  private ctx: AudioContextLike | null = null
+  private mixBus: GainNodeLike | null = null
+  private lowpassFilter: BiquadFilterNodeLike | null = null
+  private compressor: DynamicsCompressorNodeLike | null = null
+  private sleepFadeGain: GainNodeLike | null = null
+  private masterGain: GainNodeLike | null = null
+
+  private activeTrack: ActiveTrackState | null = null
+  private noiseGain: GainNodeLike | null = null
+  private noiseSource: AudioBufferSourceNodeLike | null = null
+  private pinkNoiseBuffer: AudioBufferLike | null = null
+  private brownNoiseBuffer: AudioBufferLike | null = null
+
+  private masterVolume = DEFAULT_PREFERENCES.masterVolume
+  private muted = false
+  private noiseType: NoiseType = DEFAULT_PREFERENCES.noiseType
+  private noiseLevel = DEFAULT_PREFERENCES.noiseLevel
+  private isPlaying = false
+  private operationToken = 0
+  private stopTimer: ReturnType<typeof setTimeout> | null = null
+  private crossfadeTimer: ReturnType<typeof setTimeout> | null = null
+
+  constructor(options: WebAudioSoundEngineOptions = {}) {
+    this.createAudioContext = options.createAudioContext ?? createBrowserAudioContext
+    this.trackFactories = {
+      'deep-mist': createDeepMistTrack,
+      ...options.trackSources,
+    }
+  }
+
+  async play(trackId: TrackId, options?: { fadeInSec?: number }): Promise<void> {
+    const fadeInSec = options?.fadeInSec ?? DEFAULT_FADE_SEC
+    const token = ++this.operationToken
+    this.clearPendingTimers()
+
+    const factory = this.trackFactories[trackId]
+    if (!factory) {
+      this.emit({ type: 'error', message: `Track "${trackId}" is not available` })
+      return
+    }
+
+    try {
+      const ctx = await this.ensureAudioGraph()
+      if (token !== this.operationToken) return
+
+      const source = factory()
+      this.emit({ type: 'loading', trackId, progress: 0 })
+      await source.prepare(ctx, (progress) => {
+        if (token === this.operationToken) {
+          this.emit({ type: 'loading', trackId, progress })
+        }
+      })
+      if (token !== this.operationToken) {
+        source.dispose()
+        return
+      }
+      this.emit({ type: 'ready', trackId })
+
+      if (this.activeTrack) {
+        this.activeTrack.source.dispose()
+        this.activeTrack.gainNode.disconnect()
+        this.activeTrack = null
+      }
+
+      const now = ctx.currentTime
+      const trackGain = ctx.createGain()
+      trackGain.gain.setValueAtTime(1, now)
+      trackGain.connect(this.mixBus!)
+      source.start(ctx, trackGain)
+      this.activeTrack = { id: trackId, source, gainNode: trackGain }
+
+      this.syncNoiseOutput(ctx, now)
+
+      const sleepGain = this.sleepFadeGain!.gain
+      cancelAndSetValue(sleepGain, 1, now)
+
+      const master = this.masterGain!.gain
+      const currentMaster = clamp01(master.value)
+      cancelAndSetValue(master, currentMaster, now)
+      master.linearRampToValueAtTime(this.effectiveVolume(), now + Math.max(0.01, fadeInSec))
+
+      this.isPlaying = true
+      this.emit({ type: 'playing', trackId })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to start audio playback'
+      this.emit({ type: 'error', message })
+    }
+  }
+
+  async pause(options?: { fadeOutSec?: number }): Promise<void> {
+    const fadeOutSec = options?.fadeOutSec ?? DEFAULT_FADE_SEC
+    const token = ++this.operationToken
+    this.clearPendingTimers()
+    this.isPlaying = false
+
+    const ctx = this.ctx
+    if (!ctx || !this.masterGain) {
+      this.emit({ type: 'paused' })
+      return
+    }
+
+    const now = ctx.currentTime
+    const master = this.masterGain.gain
+    const currentVal = clamp01(master.value)
+    cancelAndSetValue(master, currentVal, now)
+    master.linearRampToValueAtTime(0, now + Math.max(0.01, fadeOutSec))
+
+    const stopAt = now + fadeOutSec + 0.05
+    const trackToStop = this.activeTrack
+    if (trackToStop) {
+      trackToStop.source.stop(stopAt)
+    }
+
+    if (this.noiseGain && this.noiseSource) {
+      cancelAndSetValue(this.noiseGain.gain, clamp01(this.noiseGain.gain.value), now)
+      this.noiseGain.gain.linearRampToValueAtTime(0, now + Math.max(0.01, fadeOutSec))
+      try {
+        this.noiseSource.stop(stopAt)
+      } catch {
+        // Ignore already-stopped source
+      }
+    }
+
+    this.emit({ type: 'paused' })
+
+    this.stopTimer = setTimeout(() => {
+      if (token !== this.operationToken) return
+      if (this.activeTrack === trackToStop && trackToStop) {
+        trackToStop.source.dispose()
+        trackToStop.gainNode.disconnect()
+        this.activeTrack = null
+      }
+      this.stopNoiseSource()
+    }, Math.ceil((fadeOutSec + 0.06) * 1000))
+  }
+
+  async switchTrack(trackId: TrackId, options?: { crossfadeSec?: number }): Promise<void> {
+    const crossfadeSec = options?.crossfadeSec ?? DEFAULT_FADE_SEC
+    if (!this.isPlaying || !this.ctx || !this.activeTrack) {
+      await this.play(trackId, { fadeInSec: crossfadeSec })
+      return
+    }
+
+    const factory = this.trackFactories[trackId]
+    if (!factory) {
+      this.emit({ type: 'error', message: `Track "${trackId}" is not available` })
+      return
+    }
+
+    const token = ++this.operationToken
+    this.clearPendingTimers()
+
+    try {
+      const ctx = await this.ensureAudioGraph()
+      if (token !== this.operationToken) return
+
+      const nextSource = factory()
+      this.emit({ type: 'loading', trackId, progress: 0 })
+      await nextSource.prepare(ctx, (progress) => {
+        if (token === this.operationToken) {
+          this.emit({ type: 'loading', trackId, progress })
+        }
+      })
+      if (token !== this.operationToken) {
+        nextSource.dispose()
+        return
+      }
+      this.emit({ type: 'ready', trackId })
+
+      const now = ctx.currentTime
+      const previousTrack = this.activeTrack
+
+      const nextGain = ctx.createGain()
+      cancelAndSetValue(nextGain.gain, 0, now)
+      nextGain.gain.linearRampToValueAtTime(1, now + Math.max(0.01, crossfadeSec))
+      nextGain.connect(this.mixBus!)
+      nextSource.start(ctx, nextGain)
+
+      this.activeTrack = { id: trackId, source: nextSource, gainNode: nextGain }
+
+      if (previousTrack) {
+        const prevGain = previousTrack.gainNode.gain
+        cancelAndSetValue(prevGain, clamp01(prevGain.value), now)
+        prevGain.linearRampToValueAtTime(0, now + Math.max(0.01, crossfadeSec))
+        previousTrack.source.stop(now + crossfadeSec + 0.05)
+
+        this.crossfadeTimer = setTimeout(() => {
+          previousTrack.source.dispose()
+          previousTrack.gainNode.disconnect()
+        }, Math.ceil((crossfadeSec + 0.06) * 1000))
+      }
+
+      this.emit({ type: 'playing', trackId })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to switch track'
+      this.emit({ type: 'error', message })
+    }
+  }
+
+  setMasterVolume(volume: number): void {
+    this.masterVolume = clamp01(volume)
+    if (!this.ctx || !this.masterGain || !this.isPlaying) return
+    const now = this.ctx.currentTime
+    const master = this.masterGain.gain
+    cancelAndSetValue(master, clamp01(master.value), now)
+    master.linearRampToValueAtTime(this.effectiveVolume(), now + 0.05)
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted
+    if (!this.ctx || !this.masterGain || !this.isPlaying) return
+    const now = this.ctx.currentTime
+    const master = this.masterGain.gain
+    cancelAndSetValue(master, clamp01(master.value), now)
+    master.linearRampToValueAtTime(this.effectiveVolume(), now + 0.05)
+  }
+
+  setNoise(type: NoiseType, level: number): void {
+    this.noiseType = type
+    this.noiseLevel = clamp01(level)
+    if (!this.ctx || !this.isPlaying) return
+    this.syncNoiseOutput(this.ctx, this.ctx.currentTime)
+  }
+
+  scheduleSleepFadeOut(durationSec: number): void {
+    if (!this.ctx || !this.sleepFadeGain) return
+    const now = this.ctx.currentTime
+    const gainParam = this.sleepFadeGain.gain
+    const currentVal = Math.max(gainParam.value, SLEEP_FADE_FLOOR)
+    cancelAndSetValue(gainParam, currentVal, now)
+    gainParam.exponentialRampToValueAtTime(SLEEP_FADE_FLOOR, now + Math.max(0.01, durationSec))
+  }
+
+  cancelSleepFadeOut(): void {
+    if (!this.ctx || !this.sleepFadeGain) return
+    const now = this.ctx.currentTime
+    const gainParam = this.sleepFadeGain.gain
+    const currentVal = Math.max(gainParam.value, SLEEP_FADE_FLOOR)
+    cancelAndSetValue(gainParam, currentVal, now)
+    gainParam.linearRampToValueAtTime(1, now + 0.5)
+  }
+
+  subscribe(listener: (event: SoundEngineEvent) => void): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  dispose(): void {
+    this.operationToken += 1
+    this.clearPendingTimers()
+    this.isPlaying = false
+
+    if (this.activeTrack) {
+      this.activeTrack.source.dispose()
+      this.activeTrack.gainNode.disconnect()
+      this.activeTrack = null
+    }
+
+    this.stopNoiseSource()
+    this.noiseGain?.disconnect()
+    this.mixBus?.disconnect()
+    this.lowpassFilter?.disconnect()
+    this.compressor?.disconnect()
+    this.sleepFadeGain?.disconnect()
+    this.masterGain?.disconnect()
+
+    if (this.ctx && this.ctx.state !== 'closed') {
+      void this.ctx.close()
+    }
+
+    this.ctx = null
+    this.mixBus = null
+    this.lowpassFilter = null
+    this.compressor = null
+    this.sleepFadeGain = null
+    this.masterGain = null
+    this.noiseGain = null
+    this.listeners.clear()
+  }
+
+  private effectiveVolume(): number {
+    return this.muted ? 0 : this.masterVolume
+  }
+
+  private async ensureAudioGraph(): Promise<AudioContextLike> {
+    if (!this.ctx) {
+      const ctx = this.createAudioContext()
+      this.ctx = ctx
+
+      const mixBus = ctx.createGain()
+      const lowpass = ctx.createBiquadFilter()
+      lowpass.type = 'lowpass'
+      lowpass.frequency.setValueAtTime(MASTER_LOWPASS_HZ, ctx.currentTime)
+      lowpass.frequency.value = MASTER_LOWPASS_HZ
+      lowpass.Q.setValueAtTime(0.707, ctx.currentTime)
+
+      const compressor = ctx.createDynamicsCompressor()
+      compressor.threshold.setValueAtTime(-3, ctx.currentTime)
+      compressor.knee.setValueAtTime(6, ctx.currentTime)
+      compressor.ratio.setValueAtTime(12, ctx.currentTime)
+      compressor.attack.setValueAtTime(0.003, ctx.currentTime)
+      compressor.release.setValueAtTime(0.25, ctx.currentTime)
+
+      const sleepFadeGain = ctx.createGain()
+      sleepFadeGain.gain.setValueAtTime(1, ctx.currentTime)
+
+      const masterGain = ctx.createGain()
+      masterGain.gain.setValueAtTime(0, ctx.currentTime)
+      masterGain.gain.value = 0
+
+      mixBus.connect(lowpass)
+      lowpass.connect(compressor)
+      compressor.connect(sleepFadeGain)
+      sleepFadeGain.connect(masterGain)
+      masterGain.connect(ctx.destination)
+
+      this.mixBus = mixBus
+      this.lowpassFilter = lowpass
+      this.compressor = compressor
+      this.sleepFadeGain = sleepFadeGain
+      this.masterGain = masterGain
+    }
+
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume()
+    }
+
+    return this.ctx
+  }
+
+  private syncNoiseOutput(ctx: AudioContextLike, now: number): void {
+    if (!this.mixBus) return
+
+    if (this.noiseType === 'off' || this.noiseLevel <= 0) {
+      if (this.noiseGain) {
+        cancelAndSetValue(this.noiseGain.gain, clamp01(this.noiseGain.gain.value), now)
+        this.noiseGain.gain.linearRampToValueAtTime(0, now + 0.15)
+      }
+      return
+    }
+
+    if (!this.noiseGain) {
+      this.noiseGain = ctx.createGain()
+      this.noiseGain.gain.setValueAtTime(0, now)
+      this.noiseGain.connect(this.mixBus)
+    }
+
+    const desiredBuffer = this.getNoiseBuffer(ctx, this.noiseType)
+    if (!this.noiseSource || this.noiseSource.buffer !== desiredBuffer) {
+      this.stopNoiseSource()
+      const src = ctx.createBufferSource()
+      src.buffer = desiredBuffer
+      src.loop = true
+      src.connect(this.noiseGain)
+      src.start(now)
+      this.noiseSource = src
+    }
+
+    const targetNoiseGain = this.noiseLevel * NOISE_HEADROOM
+    cancelAndSetValue(this.noiseGain.gain, clamp01(this.noiseGain.gain.value), now)
+    this.noiseGain.gain.linearRampToValueAtTime(targetNoiseGain, now + 0.15)
+  }
+
+  private getNoiseBuffer(ctx: AudioContextLike, type: Exclude<NoiseType, 'off'>): AudioBufferLike {
+    if (type === 'pink') {
+      if (!this.pinkNoiseBuffer) {
+        this.pinkNoiseBuffer = createPinkNoiseBuffer(ctx, 4)
+      }
+      return this.pinkNoiseBuffer
+    }
+    if (!this.brownNoiseBuffer) {
+      this.brownNoiseBuffer = createBrownNoiseBuffer(ctx, 4)
+    }
+    return this.brownNoiseBuffer
+  }
+
+  private stopNoiseSource(): void {
+    if (this.noiseSource) {
+      try {
+        this.noiseSource.stop()
+      } catch {
+        // Ignore already-stopped noise source
+      }
+      try {
+        this.noiseSource.disconnect()
+      } catch {
+        // Ignore already-disconnected noise source
+      }
+      this.noiseSource = null
+    }
+  }
+
+  private clearPendingTimers(): void {
+    if (this.stopTimer !== null) {
+      clearTimeout(this.stopTimer)
+      this.stopTimer = null
+    }
+    if (this.crossfadeTimer !== null) {
+      clearTimeout(this.crossfadeTimer)
+      this.crossfadeTimer = null
+    }
+  }
+
+  private emit(event: SoundEngineEvent): void {
+    for (const listener of this.listeners) {
+      listener(event)
+    }
+  }
+}
