@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useMediaSessionBridge } from './audio/mediaSessionBridge'
 import type { SoundEngine } from './audio/soundEngine'
 import { WebAudioSoundEngine } from './audio/webAudioSoundEngine'
 import { BreathingOrb } from './components/BreathingOrb'
@@ -197,6 +198,23 @@ export function SomiApp({
       startPlayback()
     }
   }
+
+  useMediaSessionBridge({
+    track: activeTrack,
+    isPlaying,
+    onPlay: () => {
+      if (!isPlaying && status !== 'loading') {
+        startPlayback()
+      }
+    },
+    onPause: () => {
+      if (isPlaying || status === 'loading') {
+        pausePlayback()
+      }
+    },
+    onPreviousTrack: () => cycleTrack(-1),
+    onNextTrack: () => cycleTrack(1),
+  })
 
   const handleVolumeChange = (nextVolume: number) => {
     setMasterVolume(nextVolume)
