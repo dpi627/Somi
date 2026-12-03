@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SoundEngine } from './audio/soundEngine'
 import { WebAudioSoundEngine } from './audio/webAudioSoundEngine'
 import { BreathingOrb } from './components/BreathingOrb'
 import { ControlDock } from './components/ControlDock'
+import { TimerPanel, TimerTriggerButton } from './components/TimerPanel'
 import {
   BRAND_NAME,
+  GOODNIGHT_COPY,
   ORB_HINTS,
   TRACK_BY_ID,
   getGreetingForDate,
 } from './data/copy'
+import { useSleepTimer } from './hooks/useSleepTimer'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
-import { DEFAULT_PREFERENCES, type AppStatus, type TrackId } from './types/somi'
+import { DEFAULT_PREFERENCES, type ActivePanel, type AppStatus, type TrackId } from './types/somi'
 
 export interface SomiAppProps {
   soundEngine?: SoundEngine
@@ -32,8 +35,31 @@ export function SomiApp({ soundEngine, platform }: SomiAppProps) {
   const activePlatform = platform ?? defaultPlatformRef.current!
 
   const [status, setStatus] = useState<AppStatus>('idle')
+  const [activePanel, setActivePanel] = useState<ActivePanel>('none')
   const [trackId] = useState<TrackId>(DEFAULT_PREFERENCES.trackId)
   const [greeting, setGreeting] = useState<string>(() => getGreetingForDate(new Date()))
+  const completingTimerRef = useRef(false)
+  const isPlaying = status === 'playing' || status === 'zen'
+
+  const handleTimerComplete = useCallback(() => {
+    completingTimerRef.current = true
+    setStatus('completed')
+    void engine.pause({ fadeOutSec: 1.5 })
+  }, [engine])
+
+  const {
+    timerMinutes,
+    remainingSeconds,
+    sleepComputerOnEnd,
+    selectTimer,
+    toggleSleepComputerOnEnd,
+    cancelFadeIfScheduled,
+  } = useSleepTimer({
+    engine,
+    platform: activePlatform,
+    isPlaying,
+    onComplete: handleTimerComplete,
+  })
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -48,10 +74,19 @@ export function SomiApp({ soundEngine, platform }: SomiAppProps) {
   useEffect(() => {
     const unsubscribe = engine.subscribe((event) => {
       if (event.type === 'loading') {
+        completingTimerRef.current = false
         setStatus('loading')
       } else if (event.type === 'playing') {
+        completingTimerRef.current = false
         setStatus('playing')
-      } else if (event.type === 'paused' || event.type === 'error') {
+      } else if (event.type === 'paused') {
+        if (completingTimerRef.current) {
+          completingTimerRef.current = false
+          return
+        }
+        setStatus((prev) => (prev === 'completed' ? 'completed' : 'idle'))
+      } else if (event.type === 'error') {
+        completingTimerRef.current = false
         setStatus('idle')
       }
     })
@@ -68,14 +103,22 @@ export function SomiApp({ soundEngine, platform }: SomiAppProps) {
   }, [soundEngine])
 
   const activeTrack = TRACK_BY_ID[trackId]
-  const isPlaying = status === 'playing' || status === 'zen'
   const isDimmed = status === 'zen'
+
+  const pausePlayback = useCallback(() => {
+    cancelFadeIfScheduled()
+    void engine.pause({ fadeOutSec: 1.5 })
+  }, [cancelFadeIfScheduled, engine])
+
+  const startPlayback = useCallback(() => {
+    void engine.play(trackId, { fadeInSec: 1.5 })
+  }, [engine, trackId])
 
   const handleToggleOrb = () => {
     if (isPlaying || status === 'loading') {
-      void engine.pause({ fadeOutSec: 1.5 })
+      pausePlayback()
     } else {
-      void engine.play(trackId, { fadeInSec: 1.5 })
+      startPlayback()
     }
   }
 
@@ -126,16 +169,53 @@ export function SomiApp({ soundEngine, platform }: SomiAppProps) {
           trackLabel={`${activeTrack.title} · ${activeTrack.subtitle}`}
           onToggle={handleToggleOrb}
         />
-        <p
-          aria-live="polite"
-          className="mt-6 text-[12px] font-light leading-5 tracking-[0.04em] text-[rgba(220,224,234,0.52)]"
-        >
-          {captionText}
-        </p>
+        {status === 'completed' ? (
+          <div aria-live="polite" className="mt-6 flex flex-col items-center gap-1.5 text-center">
+            <p className="text-[14px] md:text-[15px] font-light leading-6 tracking-[0.06em] text-[rgba(220,224,234,0.85)]">
+              {GOODNIGHT_COPY.title}
+            </p>
+            <p className="text-[12px] font-light leading-5 tracking-[0.04em] text-[rgba(220,224,234,0.52)]">
+              {GOODNIGHT_COPY.subtitle}
+            </p>
+          </div>
+        ) : (
+          <p
+            aria-live="polite"
+            className="mt-6 text-[12px] font-light leading-5 tracking-[0.04em] text-[rgba(220,224,234,0.52)]"
+          >
+            {captionText}
+          </p>
+        )}
       </main>
 
       {/* Bottom Floating Control Dock */}
-      <ControlDock activeTrackId={trackId} dimmed={isDimmed} />
+      <ControlDock
+        activeTrackId={trackId}
+        dimmed={isDimmed}
+        timerSlot={
+          <TimerTriggerButton
+            timerMinutes={timerMinutes}
+            remainingSeconds={remainingSeconds}
+            isOpen={activePanel === 'timer'}
+            isDesktop={activePlatform.isDesktop}
+            sleepComputerOnEnd={sleepComputerOnEnd}
+            accentColor={activeTrack.accent}
+            onToggle={() => setActivePanel((prev) => (prev === 'timer' ? 'none' : 'timer'))}
+          />
+        }
+        overlaySlot={
+          <TimerPanel
+            open={activePanel === 'timer'}
+            onClose={() => setActivePanel('none')}
+            timerMinutes={timerMinutes}
+            onSelectTimer={selectTimer}
+            isDesktop={activePlatform.isDesktop}
+            sleepComputerOnEnd={sleepComputerOnEnd}
+            onToggleSleepComputer={toggleSleepComputerOnEnd}
+            accentColor={activeTrack.accent}
+          />
+        }
+      />
     </div>
   )
 }

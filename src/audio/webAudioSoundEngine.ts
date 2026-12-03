@@ -148,6 +148,11 @@ export class WebAudioSoundEngine implements SoundEngine {
     }
 
     const now = ctx.currentTime
+    if (this.sleepFadeGain) {
+      const sleepParam = this.sleepFadeGain.gain
+      cancelAndSetValue(sleepParam, clamp01(sleepParam.value), now)
+    }
+
     const master = this.masterGain.gain
     const currentVal = clamp01(master.value)
     cancelAndSetValue(master, currentVal, now)
