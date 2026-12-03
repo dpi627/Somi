@@ -3,6 +3,8 @@ import type { SoundEngine } from './audio/soundEngine'
 import { WebAudioSoundEngine } from './audio/webAudioSoundEngine'
 import { BreathingOrb } from './components/BreathingOrb'
 import { ControlDock } from './components/ControlDock'
+import { NoisePanel, NoiseTriggerButton } from './components/NoisePanel'
+import { VolumeControl } from './components/VolumeControl'
 import {
   BRAND_NAME,
   ORB_HINTS,
@@ -10,14 +12,25 @@ import {
   getGreetingForDate,
 } from './data/copy'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
-import { DEFAULT_PREFERENCES, type AppStatus, type TrackId } from './types/somi'
+import {
+  DEFAULT_PREFERENCES,
+  type ActivePanel,
+  type AppStatus,
+  type NoiseType,
+  type TrackId,
+} from './types/somi'
 
 export interface SomiAppProps {
   soundEngine?: SoundEngine
   platform?: PlatformAdapter
+  initialActivePanel?: ActivePanel
 }
 
-export function SomiApp({ soundEngine, platform }: SomiAppProps) {
+export function SomiApp({
+  soundEngine,
+  platform,
+  initialActivePanel = 'none',
+}: SomiAppProps) {
   const ownedEngineRef = useRef<SoundEngine | null>(null)
   const defaultPlatformRef = useRef<PlatformAdapter | null>(null)
 
@@ -33,6 +46,11 @@ export function SomiApp({ soundEngine, platform }: SomiAppProps) {
 
   const [status, setStatus] = useState<AppStatus>('idle')
   const [trackId] = useState<TrackId>(DEFAULT_PREFERENCES.trackId)
+  const [masterVolume, setMasterVolume] = useState<number>(DEFAULT_PREFERENCES.masterVolume)
+  const [muted, setMuted] = useState<boolean>(false)
+  const [noiseType, setNoiseType] = useState<NoiseType>(DEFAULT_PREFERENCES.noiseType)
+  const [noiseLevel, setNoiseLevel] = useState<number>(DEFAULT_PREFERENCES.noiseLevel)
+  const [activePanel, setActivePanel] = useState<ActivePanel>(initialActivePanel)
   const [greeting, setGreeting] = useState<string>(() => getGreetingForDate(new Date()))
 
   useEffect(() => {
@@ -79,6 +97,39 @@ export function SomiApp({ soundEngine, platform }: SomiAppProps) {
     }
   }
 
+  const handleVolumeChange = (nextVolume: number) => {
+    setMasterVolume(nextVolume)
+    engine.setMasterVolume(nextVolume)
+    if (muted && nextVolume > 0) {
+      setMuted(false)
+      engine.setMuted(false)
+    }
+  }
+
+  const handleToggleMute = () => {
+    const nextMuted = !muted
+    setMuted(nextMuted)
+    engine.setMuted(nextMuted)
+  }
+
+  const handleToggleNoisePanel = () => {
+    setActivePanel((current) => (current === 'noise' ? 'none' : 'noise'))
+  }
+
+  const handleCloseNoisePanel = () => {
+    setActivePanel((current) => (current === 'noise' ? 'none' : current))
+  }
+
+  const handleNoiseTypeChange = (nextType: NoiseType) => {
+    setNoiseType(nextType)
+    engine.setNoise(nextType, noiseLevel)
+  }
+
+  const handleNoiseLevelChange = (nextLevel: number) => {
+    setNoiseLevel(nextLevel)
+    engine.setNoise(noiseType, nextLevel)
+  }
+
   const captionText = isPlaying
     ? `${activeTrack.title} · ${activeTrack.subtitle}`
     : ORB_HINTS[status]
@@ -86,6 +137,7 @@ export function SomiApp({ soundEngine, platform }: SomiAppProps) {
   return (
     <div
       data-theme-track={trackId}
+      data-active-panel={activePanel}
       data-desktop-shell={activePlatform.isDesktop ? 'true' : 'false'}
       className="relative flex flex-col justify-between w-full h-dvh min-h-dvh overflow-hidden bg-[#080A0F] text-[rgba(220,224,234,0.85)] select-none pt-safe"
     >
@@ -135,7 +187,38 @@ export function SomiApp({ soundEngine, platform }: SomiAppProps) {
       </main>
 
       {/* Bottom Floating Control Dock */}
-      <ControlDock activeTrackId={trackId} dimmed={isDimmed} />
+      <ControlDock
+        activeTrackId={trackId}
+        dimmed={isDimmed}
+        volumeSlot={
+          <VolumeControl
+            volume={masterVolume}
+            muted={muted}
+            accentColor={activeTrack.accent}
+            onVolumeChange={handleVolumeChange}
+            onToggleMute={handleToggleMute}
+          />
+        }
+        noiseSlot={
+          <NoiseTriggerButton
+            open={activePanel === 'noise'}
+            noiseType={noiseType}
+            accentColor={activeTrack.accent}
+            onToggle={handleToggleNoisePanel}
+          />
+        }
+        overlaySlot={
+          <NoisePanel
+            open={activePanel === 'noise'}
+            noiseType={noiseType}
+            noiseLevel={noiseLevel}
+            accentColor={activeTrack.accent}
+            onClose={handleCloseNoisePanel}
+            onNoiseTypeChange={handleNoiseTypeChange}
+            onNoiseLevelChange={handleNoiseLevelChange}
+          />
+        }
+      />
     </div>
   )
 }
