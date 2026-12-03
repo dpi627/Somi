@@ -1,6 +1,6 @@
 # Spec: Somi Phase 1 — 擬人化科學助眠音樂應用（Web MVP 與 Phase 2 桌面擴充基礎）
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
@@ -133,3 +133,5 @@ Status: ready-for-agent
 * **部署與遠端儲存庫**：目前本地儲存庫尚未設定 GitHub remote；CI/CD 工作流將採用相對路徑建置並於推送至 GitHub 啟用 Pages 後自動生效。
 
 ## Comments
+
+- **Resolved on `somi-mvp` (2026-12-03):** Tickets 01–09 and two-axis code-review fixes merged onto `somi-mvp` (`38e2480`, `main..HEAD`). Verified via `npm run typecheck`, `npm test` (16 files, 79 tests passed), `npm run build` (relative `./` assets), and `npm run check-size` (`116.65 KB` gzip <= `300 KB`).

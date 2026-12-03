@@ -4,12 +4,12 @@
 
 **Blocked by:** 01: 透過 Stitch MCP 建立 Nocturnal Minimalism 設計系統與 5 張核心畫面
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 靜態單頁應用可透過相對路徑基準正常開發啟動與建置，且 Vitest 測試環境可穩定執行
-- [ ] 開啟頁面呈現夜幕黑畫布（無純白刺眼色塊）、Somi 品牌字標、依本機時間四時段（日間／傍晚／深夜／凌晨）顯示一句繁體中文問候語，以及待機微睜眼的暖琥珀呼吸光球與「輕觸光球開始陪伴」提示
-- [ ] 首次點擊光球（觸控熱區桌面 ≥ 240px、手機 ≥ 50% 視窗寬度）能解鎖音訊環境、以 1.5 秒平滑淡入播放「深夜微霧」即時合成音景，光球微表情平滑閉眼並啟動 4 秒吸氣／6 秒吐氣（`sine.inOut`）循環動效
-- [ ] 播放中再次點擊光球會執行 1.5 秒平滑淡出暫停，無任何點擊爆音（click/pop），並回復待機視覺態
-- [ ] 實作 `SoundEngine` 與 `PlatformAdapter`（含 Phase 1 `WebAdapter`）兩個對外接縫，頂層應用透過這兩個接縫運作而不直接依賴 Web Audio 或桌面原生 API 細節
-- [ ] 頂層應用行為測試透過 `FakeSoundEngine` 與 `FakePlatformAdapter` 驗證四時段問候、Idle ↔ Playing 切換與 1.5 秒淡入淡出指令
-- [ ] Web Audio 實作透過最小化 `AudioContext` 工廠接縫驗證主匯流排串接 ≤ 4 kHz 低通濾波器與防削波安全限幅保護
+- [x] 靜態單頁應用可透過相對路徑基準正常開發啟動與建置，且 Vitest 測試環境可穩定執行
+- [x] 開啟頁面呈現夜幕黑畫布（無純白刺眼色塊）、Somi 品牌字標、依本機時間四時段（日間／傍晚／深夜／凌晨）顯示一句繁體中文問候語，以及待機微睜眼的暖琥珀呼吸光球與「輕觸光球開始陪伴」提示
+- [x] 首次點擊光球（觸控熱區桌面 ≥ 240px、手機 ≥ 50% 視窗寬度）能解鎖音訊環境、以 1.5 秒平滑淡入播放「深夜微霧」即時合成音景，光球微表情平滑閉眼並啟動 4 秒吸氣／6 秒吐氣（`sine.inOut`）循環動效
+- [x] 播放中再次點擊光球會執行 1.5 秒平滑淡出暫停，無任何點擊爆音（click/pop），並回復待機視覺態
+- [x] 實作 `SoundEngine` 與 `PlatformAdapter`（含 Phase 1 `WebAdapter`）兩個對外接縫，頂層應用透過這兩個接縫運作而不直接依賴 Web Audio 或桌面原生 API 細節
+- [x] 頂層應用行為測試透過 `FakeSoundEngine` 與 `FakePlatformAdapter` 驗證四時段問候、Idle ↔ Playing 切換與 1.5 秒淡入淡出指令
+- [x] Web Audio 實作透過最小化 `AudioContext` 工廠接縫驗證主匯流排串接 ≤ 4 kHz 低通濾波器與防削波安全限幅保護
