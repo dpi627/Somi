@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #080A0F;
+  --bg-surface-1: rgba(18, 22, 32, 0.72);
+  --bg-surface-2: rgba(22, 27, 40, 0.88);
+  --border-hairline: rgba(220, 224, 234, 0.08);
+  --border-active: rgba(220, 224, 234, 0.18);
+
+  --text-primary: rgba(220, 224, 234, 0.85);
+  --text-secondary: rgba(220, 224, 234, 0.52);
+  --text-muted: rgba(220, 224, 234, 0.30);
+
+  --accent-primary: #C9A97E;
+  --accent-secondary: #6B4E2E;
+
+  --font-brand: 'Manrope', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  --font-body: 'Noto Sans TC', 'Noto Sans', system-ui, -apple-system, sans-serif;
+  --font-numeric: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    overscroll-behavior: none;
+  }
+}
+
+.font-brand {
+  font-family: var(--font-brand);
+}
+
+.font-numeric {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@keyframes somi-ripple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.45;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0.08;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+.orb-loading-ripple {
+  animation: somi-ripple 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-loading-ripple {
+    animation: none;
+  }
+}
