@@ -1,3 +1,4 @@
+import gsap from 'gsap'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMediaSessionBridge } from './audio/mediaSessionBridge'
 import type { SoundEngine } from './audio/soundEngine'
@@ -16,7 +17,10 @@ import {
   TRACK_BY_ID,
   getGreetingForDate,
 } from './data/copy'
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useSleepTimer } from './hooks/useSleepTimer'
+import { useZenMode } from './hooks/useZenMode'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
 import { loadPreferences, savePreferences } from './storage/preferences'
 import {
@@ -53,7 +57,7 @@ export function SomiApp({
   const activePlatform = platform ?? defaultPlatformRef.current!
 
   const [initialPrefs] = useState<SomiPreferences>(() => loadPreferences())
-  const [status, setStatus] = useState<AppStatus>('idle')
+  const [playStatus, setPlayStatus] = useState<Exclude<AppStatus, 'zen'>>('idle')
   const [trackId, setTrackId] = useState<TrackId>(initialPrefs.trackId)
   const [masterVolume, setMasterVolume] = useState<number>(initialPrefs.masterVolume)
   const [muted, setMuted] = useState<boolean>(false)
@@ -62,12 +66,24 @@ export function SomiApp({
   const [activePanel, setActivePanel] = useState<ActivePanel>(initialActivePanel)
   const [greeting, setGreeting] = useState<string>(() => getGreetingForDate(new Date()))
   const completingTimerRef = useRef(false)
+  const trackIdRef = useRef<TrackId>(trackId)
+  trackIdRef.current = trackId
+  const playStatusRef = useRef(playStatus)
+  playStatusRef.current = playStatus
+  const masterVolumeRef = useRef(masterVolume)
+  masterVolumeRef.current = masterVolume
+  const mutedRef = useRef(muted)
+  mutedRef.current = muted
   const lastPersistedRef = useRef<SomiPreferences>(initialPrefs)
-  const isPlaying = status === 'playing' || status === 'zen'
+
+  const isPlaying = playStatus === 'playing'
+  const reducedMotion = usePrefersReducedMotion()
+  const { isZen, toggleZen } = useZenMode({ isPlaying, activePanel })
+  const status: AppStatus = isPlaying && isZen ? 'zen' : playStatus
 
   const handleTimerComplete = useCallback(() => {
     completingTimerRef.current = true
-    setStatus('completed')
+    setPlayStatus('completed')
     void engine.pause({ fadeOutSec: 1.5 })
   }, [engine])
 
@@ -132,24 +148,41 @@ export function SomiApp({
   }, [])
 
   useEffect(() => {
+    const syncVisibility = () => {
+      if (document.visibilityState === 'hidden' || document.hidden) {
+        gsap.globalTimeline.pause()
+      } else {
+        gsap.globalTimeline.resume()
+      }
+    }
+
+    syncVisibility()
+    document.addEventListener('visibilitychange', syncVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility)
+      gsap.globalTimeline.resume()
+    }
+  }, [])
+
+  useEffect(() => {
     const unsubscribe = engine.subscribe((event) => {
       if (event.type === 'loading') {
         completingTimerRef.current = false
         setTrackId(event.trackId)
-        setStatus('loading')
+        setPlayStatus('loading')
       } else if (event.type === 'playing') {
         completingTimerRef.current = false
         setTrackId(event.trackId)
-        setStatus('playing')
+        setPlayStatus('playing')
       } else if (event.type === 'paused') {
         if (completingTimerRef.current) {
           completingTimerRef.current = false
           return
         }
-        setStatus((prev) => (prev === 'completed' ? 'completed' : 'idle'))
+        setPlayStatus((prev) => (prev === 'completed' ? 'completed' : 'idle'))
       } else if (event.type === 'error') {
         completingTimerRef.current = false
-        setStatus('idle')
+        setPlayStatus('idle')
       }
     })
     return unsubscribe
@@ -172,43 +205,52 @@ export function SomiApp({
     void engine.pause({ fadeOutSec: 1.5 })
   }, [cancelFadeIfScheduled, engine])
 
+  const handleSelectTrack = useCallback(
+    (nextId: TrackId) => {
+      if (nextId === trackIdRef.current) return
+      trackIdRef.current = nextId
+      setTrackId(nextId)
+      const currentStatus = playStatusRef.current
+      if (currentStatus === 'playing' || currentStatus === 'loading') {
+        void engine.switchTrack(nextId, { crossfadeSec: 1.5 })
+      }
+    },
+    [engine],
+  )
+
+  const cycleTrack = useCallback(
+    (direction: -1 | 1) => {
+      const currentIndex = TRACKS.findIndex((track) => track.id === trackIdRef.current)
+      const safeIndex = currentIndex === -1 ? 0 : currentIndex
+      const nextIndex = (safeIndex + direction + TRACKS.length) % TRACKS.length
+      handleSelectTrack(TRACKS[nextIndex].id)
+    },
+    [handleSelectTrack],
+  )
+
   const startPlayback = useCallback(() => {
-    void engine.play(trackId, { fadeInSec: 1.5 })
-  }, [engine, trackId])
+    void engine.play(trackIdRef.current, { fadeInSec: 1.5 })
+  }, [engine])
 
-  const handleSelectTrack = (nextId: TrackId) => {
-    if (nextId === trackId) return
-    setTrackId(nextId)
-    if (isPlaying || status === 'loading') {
-      void engine.switchTrack(nextId, { crossfadeSec: 1.5 })
-    }
-  }
-
-  const cycleTrack = (direction: -1 | 1) => {
-    const currentIndex = TRACKS.findIndex((track) => track.id === trackId)
-    const safeIndex = currentIndex === -1 ? 0 : currentIndex
-    const nextIndex = (safeIndex + direction + TRACKS.length) % TRACKS.length
-    handleSelectTrack(TRACKS[nextIndex].id)
-  }
-
-  const handleToggleOrb = () => {
-    if (isPlaying || status === 'loading') {
+  const handleToggleOrb = useCallback(() => {
+    const currentStatus = playStatusRef.current
+    if (currentStatus === 'playing' || currentStatus === 'loading') {
       pausePlayback()
     } else {
       startPlayback()
     }
-  }
+  }, [pausePlayback, startPlayback])
 
   useMediaSessionBridge({
     track: activeTrack,
     isPlaying,
     onPlay: () => {
-      if (!isPlaying && status !== 'loading') {
+      if (!isPlaying && playStatusRef.current !== 'loading') {
         startPlayback()
       }
     },
     onPause: () => {
-      if (isPlaying || status === 'loading') {
+      if (isPlaying || playStatusRef.current === 'loading') {
         pausePlayback()
       }
     },
@@ -216,20 +258,49 @@ export function SomiApp({
     onNextTrack: () => cycleTrack(1),
   })
 
-  const handleVolumeChange = (nextVolume: number) => {
-    setMasterVolume(nextVolume)
-    engine.setMasterVolume(nextVolume)
-    if (muted && nextVolume > 0) {
-      setMuted(false)
-      engine.setMuted(false)
-    }
-  }
+  const handleVolumeChange = useCallback(
+    (nextVolume: number) => {
+      masterVolumeRef.current = nextVolume
+      setMasterVolume(nextVolume)
+      engine.setMasterVolume(nextVolume)
+      if (mutedRef.current && nextVolume > 0) {
+        mutedRef.current = false
+        setMuted(false)
+        engine.setMuted(false)
+      }
+    },
+    [engine],
+  )
 
-  const handleToggleMute = () => {
-    const nextMuted = !muted
+  const handleStepVolume = useCallback(
+    (delta: number) => {
+      const next = Math.round(Math.max(0, Math.min(1, masterVolumeRef.current + delta)) * 100) / 100
+      handleVolumeChange(next)
+    },
+    [handleVolumeChange],
+  )
+
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = !mutedRef.current
+    mutedRef.current = nextMuted
     setMuted(nextMuted)
     engine.setMuted(nextMuted)
-  }
+  }, [engine])
+
+  const handleCloseAnyPanel = useCallback(() => {
+    setActivePanel('none')
+  }, [])
+
+  useKeyboardShortcuts({
+    activePanel,
+    onTogglePlayback: handleToggleOrb,
+    onPrevTrack: () => cycleTrack(-1),
+    onNextTrack: () => cycleTrack(1),
+    onStepVolume: handleStepVolume,
+    onToggleMute: handleToggleMute,
+    onToggleZen: toggleZen,
+    onClosePanel: handleCloseAnyPanel,
+  })
 
   const handleToggleNoisePanel = () => {
     setActivePanel((current) => (current === 'noise' ? 'none' : 'noise'))
@@ -266,6 +337,7 @@ export function SomiApp({
       data-theme-track={trackId}
       data-active-panel={activePanel}
       data-desktop-shell={activePlatform.isDesktop ? 'true' : 'false'}
+      data-reduced-motion={reducedMotion ? 'true' : 'false'}
       className="relative flex flex-col justify-between w-full h-dvh min-h-dvh overflow-hidden bg-[#080A0F] text-[rgba(220,224,234,0.85)] select-none pt-safe"
     >
       {/* Ambient Radial Aura */}
@@ -287,7 +359,7 @@ export function SomiApp({
 
       {/* Top Header with 36px reserved desktop drag space */}
       <header
-        className="relative z-10 w-full px-6 md:px-9 pt-6 md:pt-9 flex flex-col gap-1.5 transition-opacity duration-700"
+        className={`relative z-10 w-full px-6 md:px-9 pt-6 md:pt-9 flex flex-col gap-1.5 transition-opacity ${isDimmed ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
         style={{ opacity: isDimmed ? 0.12 : 1 }}
       >
         <div className="flex items-center justify-between min-h-[28px]">
@@ -307,6 +379,7 @@ export function SomiApp({
           accentColor={activeTrack.accent}
           auraSecondary={activeTrack.auraSecondary}
           trackLabel={`${activeTrack.title} · ${activeTrack.subtitle}`}
+          reducedMotion={reducedMotion}
           onToggle={handleToggleOrb}
           onSwipePrev={() => cycleTrack(-1)}
           onSwipeNext={() => cycleTrack(1)}
@@ -315,7 +388,7 @@ export function SomiApp({
         {!isPlaying && status !== 'completed' && (
           <p
             aria-hidden="true"
-            className="md:hidden mt-3 text-[13px] font-normal tracking-[0.04em] text-[rgba(220,224,234,0.68)] transition-opacity duration-700"
+            className={`md:hidden mt-3 text-[13px] font-normal tracking-[0.04em] text-[rgba(220,224,234,0.68)] transition-opacity ${isDimmed ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
             style={{ opacity: isDimmed ? 0.12 : 1 }}
           >
             {activeTrack.title} · {activeTrack.subtitle}
@@ -333,7 +406,7 @@ export function SomiApp({
         ) : (
           <p
             aria-live="polite"
-            className={`${isPlaying ? 'mt-4 md:mt-6' : 'mt-2 md:mt-6'} text-[12px] font-light leading-5 tracking-[0.04em] text-[rgba(220,224,234,0.52)] transition-opacity duration-700`}
+            className={`${isPlaying ? 'mt-4 md:mt-6' : 'mt-2 md:mt-6'} text-[12px] font-light leading-5 tracking-[0.04em] text-[rgba(220,224,234,0.52)] transition-opacity ${isDimmed ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
             style={{ opacity: isDimmed ? 0.12 : 1 }}
           >
             {captionText}

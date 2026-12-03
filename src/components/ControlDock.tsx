@@ -25,7 +25,7 @@ export function ControlDock({
 
   return (
     <footer
-      className="relative z-20 w-full px-6 md:px-9 pb-6 md:pb-9 pb-safe flex justify-center transition-opacity duration-700"
+      className={`relative z-20 w-full px-6 md:px-9 pb-6 md:pb-9 pb-safe flex justify-center transition-opacity ${dimmed ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
       style={{ opacity: dimmed ? 0.12 : 1 }}
     >
       <div className="relative w-full max-w-[720px]">

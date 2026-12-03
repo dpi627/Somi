@@ -208,7 +208,7 @@ export function TimerPanel({
                   }}
                 >
                   <span
-                    className={`w-4 h-4 rounded-full transition-transform ${
+                    className={`somi-no-motion-transform w-4 h-4 rounded-full transition-transform motion-reduce:transition-none ${
                       sleepComputerOnEnd ? 'translate-x-5' : 'translate-x-0'
                     }`}
                     style={{
