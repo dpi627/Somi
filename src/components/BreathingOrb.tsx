@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import { useEffect, useRef, type MouseEvent, type PointerEvent, type TouchEvent } from 'react'
 import { ORB_HINTS } from '../data/copy'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import type { AppStatus } from '../types/somi'
 
 const SWIPE_THRESHOLD_PX = 48
@@ -10,6 +11,7 @@ export interface BreathingOrbProps {
   accentColor: string
   auraSecondary: string
   trackLabel: string
+  reducedMotion?: boolean
   onToggle: () => void
   onSwipePrev?: () => void
   onSwipeNext?: () => void
@@ -26,23 +28,18 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
-
 export function BreathingOrb({
   status,
   accentColor,
   auraSecondary,
   trackLabel,
+  reducedMotion,
   onToggle,
   onSwipePrev,
   onSwipeNext,
 }: BreathingOrbProps) {
+  const detectedReducedMotion = usePrefersReducedMotion()
+  const isReducedMotion = reducedMotion ?? detectedReducedMotion
   const coreRef = useRef<HTMLSpanElement>(null)
   const gestureRef = useRef<{
     active: boolean
@@ -191,11 +188,9 @@ export function BreathingOrb({
     const core = coreRef.current
     if (!core) return
 
-    const reducedMotion = prefersReducedMotion()
-
     const ctx = gsap.context(() => {
       if (isPlaying) {
-        if (reducedMotion) {
+        if (isReducedMotion) {
           gsap.set(core, { scale: 1, opacity: 1 })
           const tl = gsap.timeline({ repeat: -1 })
           tl.to(core, { opacity: 0.85, duration: 4, ease: 'sine.inOut' })
@@ -207,14 +202,14 @@ export function BreathingOrb({
           tl.to(core, { scale: 1, duration: 6, ease: 'sine.inOut' })
         }
       } else {
-        gsap.set(core, { scale: 1, opacity: 1 })
+        gsap.set(core, { scale: 1, opacity: isCompleted ? 0.55 : 1 })
       }
     }, core)
 
     return () => {
       ctx.revert()
     }
-  }, [isPlaying])
+  }, [isPlaying, isCompleted, isReducedMotion])
 
   const eyeState = isZen ? 'hidden' : isPlaying ? 'closed' : 'open'
 
@@ -242,6 +237,8 @@ export function BreathingOrb({
       aria-label={ariaLabel}
       aria-pressed={isPlaying}
       data-status={status}
+      data-orb-button="true"
+      data-reduced-motion={isReducedMotion ? 'true' : 'false'}
       className="group relative flex items-center justify-center rounded-full w-[58vw] h-[58vw] min-w-[200px] min-h-[200px] max-w-[280px] max-h-[280px] md:w-[260px] md:h-[260px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)] cursor-pointer select-none touch-pan-y"
     >
       {isLoading && (
@@ -251,13 +248,13 @@ export function BreathingOrb({
           className="pointer-events-none absolute inset-0"
         >
           <span
-            className="orb-loading-ripple absolute inset-0 rounded-full"
+            className={`orb-loading-ripple ${isReducedMotion ? 'orb-loading-ripple--reduced ' : ''}absolute inset-0 rounded-full`}
             style={{
               border: `1px solid ${hexToRgba(accentColor, 0.35)}`,
             }}
           />
           <span
-            className="orb-loading-ripple absolute -inset-3 rounded-full"
+            className={`orb-loading-ripple ${isReducedMotion ? 'orb-loading-ripple--reduced ' : ''}absolute -inset-3 rounded-full`}
             style={{
               border: `1px solid ${hexToRgba(accentColor, 0.22)}`,
               animationDelay: '1.8s',
@@ -290,7 +287,7 @@ export function BreathingOrb({
           aria-hidden="true"
           viewBox="0 0 80 28"
           fill="none"
-          className="w-20 h-7 transition-opacity duration-700"
+          className={`w-20 h-7 transition-opacity ${isZen ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
           style={{
             color: 'rgba(235, 228, 216, 0.44)',
             opacity: isZen ? 0 : 1,

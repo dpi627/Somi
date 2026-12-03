@@ -76,7 +76,7 @@ export function RangeSlider({
 
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute ${thumbSizeClassName} rounded-full -translate-x-1/2 transition-transform duration-150 peer-focus-visible:scale-125 peer-focus-visible:ring-2 peer-focus-visible:ring-[rgba(220,224,234,0.35)]`}
+        className={`somi-no-motion-scale pointer-events-none absolute ${thumbSizeClassName} rounded-full -translate-x-1/2 transition-transform duration-150 peer-focus-visible:scale-125 motion-reduce:transition-none motion-reduce:peer-focus-visible:scale-100 peer-focus-visible:ring-2 peer-focus-visible:ring-[rgba(220,224,234,0.35)]`}
         style={{
           left: `${percent}%`,
           backgroundColor: disabled ? 'rgba(220, 224, 234, 0.35)' : accentColor,

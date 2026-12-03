@@ -156,7 +156,10 @@ describe('SomiApp sleep timer', () => {
     act(() => {
       vi.advanceTimersByTime(120_000)
     })
-    expect(orbButton).toHaveAttribute('data-status', 'playing')
+    expect(orbButton).toHaveAttribute('aria-pressed', 'true')
+    expect(orbButton).toHaveAttribute('data-status', 'zen')
+    expect(soundEngine.isPlaying).toBe(true)
+    expect(soundEngine.pauseCalls).toEqual([])
     expect(platform.systemSleepCalls).toBe(0)
   }, 15_000)
 

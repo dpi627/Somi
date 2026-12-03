@@ -57,7 +57,7 @@ export function TrackSwipeDots({ activeTrackId, dimmed = false }: TrackSwipeDots
   return (
     <div
       aria-hidden="true"
-      className="flex md:hidden items-center justify-center gap-2 mt-6 transition-opacity duration-700"
+      className={`flex md:hidden items-center justify-center gap-2 mt-6 transition-opacity ${dimmed ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
       style={{ opacity: dimmed ? 0.12 : 1 }}
     >
       {TRACKS.map((track) => {
