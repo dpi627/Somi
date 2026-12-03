@@ -17,11 +17,13 @@ import {
 } from './data/copy'
 import { useSleepTimer } from './hooks/useSleepTimer'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
+import { loadPreferences, savePreferences } from './storage/preferences'
 import {
   DEFAULT_PREFERENCES,
   type ActivePanel,
   type AppStatus,
   type NoiseType,
+  type SomiPreferences,
   type TrackId,
 } from './types/somi'
 
@@ -49,15 +51,17 @@ export function SomiApp({
   const engine = soundEngine ?? ownedEngineRef.current!
   const activePlatform = platform ?? defaultPlatformRef.current!
 
+  const [initialPrefs] = useState<SomiPreferences>(() => loadPreferences())
   const [status, setStatus] = useState<AppStatus>('idle')
-  const [trackId, setTrackId] = useState<TrackId>(DEFAULT_PREFERENCES.trackId)
-  const [masterVolume, setMasterVolume] = useState<number>(DEFAULT_PREFERENCES.masterVolume)
+  const [trackId, setTrackId] = useState<TrackId>(initialPrefs.trackId)
+  const [masterVolume, setMasterVolume] = useState<number>(initialPrefs.masterVolume)
   const [muted, setMuted] = useState<boolean>(false)
-  const [noiseType, setNoiseType] = useState<NoiseType>(DEFAULT_PREFERENCES.noiseType)
-  const [noiseLevel, setNoiseLevel] = useState<number>(DEFAULT_PREFERENCES.noiseLevel)
+  const [noiseType, setNoiseType] = useState<NoiseType>(initialPrefs.noiseType)
+  const [noiseLevel, setNoiseLevel] = useState<number>(initialPrefs.noiseLevel)
   const [activePanel, setActivePanel] = useState<ActivePanel>(initialActivePanel)
   const [greeting, setGreeting] = useState<string>(() => getGreetingForDate(new Date()))
   const completingTimerRef = useRef(false)
+  const lastPersistedRef = useRef<SomiPreferences>(initialPrefs)
   const isPlaying = status === 'playing' || status === 'zen'
 
   const handleTimerComplete = useCallback(() => {
@@ -78,7 +82,43 @@ export function SomiApp({
     platform: activePlatform,
     isPlaying,
     onComplete: handleTimerComplete,
+    initialTimerMinutes: initialPrefs.timerMinutes,
   })
+
+  useEffect(() => {
+    if (initialPrefs.masterVolume !== DEFAULT_PREFERENCES.masterVolume) {
+      engine.setMasterVolume(initialPrefs.masterVolume)
+    }
+    if (
+      initialPrefs.noiseType !== DEFAULT_PREFERENCES.noiseType ||
+      initialPrefs.noiseLevel !== DEFAULT_PREFERENCES.noiseLevel
+    ) {
+      engine.setNoise(initialPrefs.noiseType, initialPrefs.noiseLevel)
+    }
+  }, [engine, initialPrefs])
+
+  useEffect(() => {
+    const prev = lastPersistedRef.current
+    if (
+      prev.trackId === trackId &&
+      prev.masterVolume === masterVolume &&
+      prev.noiseType === noiseType &&
+      prev.noiseLevel === noiseLevel &&
+      prev.timerMinutes === timerMinutes
+    ) {
+      return
+    }
+    const nextPrefs: SomiPreferences = {
+      version: 1,
+      trackId,
+      masterVolume,
+      noiseType,
+      noiseLevel,
+      timerMinutes,
+    }
+    lastPersistedRef.current = nextPrefs
+    savePreferences(nextPrefs)
+  }, [trackId, masterVolume, noiseType, noiseLevel, timerMinutes])
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {

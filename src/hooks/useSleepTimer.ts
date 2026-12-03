@@ -14,12 +14,19 @@ export interface UseSleepTimerOptions {
   platform: PlatformAdapter
   isPlaying: boolean
   onComplete: () => void
+  initialTimerMinutes?: TimerMinutes
 }
 
-export function useSleepTimer({ engine, platform, isPlaying, onComplete }: UseSleepTimerOptions) {
-  const [timerMinutes, setTimerMinutes] = useState<TimerMinutes>(DEFAULT_PREFERENCES.timerMinutes)
+export function useSleepTimer({
+  engine,
+  platform,
+  isPlaying,
+  onComplete,
+  initialTimerMinutes = DEFAULT_PREFERENCES.timerMinutes,
+}: UseSleepTimerOptions) {
+  const [timerMinutes, setTimerMinutes] = useState<TimerMinutes>(initialTimerMinutes)
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(() =>
-    toInitialRemainingSeconds(DEFAULT_PREFERENCES.timerMinutes),
+    toInitialRemainingSeconds(initialTimerMinutes),
   )
   const [sleepComputerOnEnd, setSleepComputerOnEnd] = useState(false)
 
