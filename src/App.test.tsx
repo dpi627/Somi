@@ -7,6 +7,7 @@ import { FakeAudioContext } from './test/fakes/fakeAudioContext'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
 import { getBook, getPlatter } from './test/somiQueries'
+import { COVER_OPEN_MS, COVER_REVEAL_MS } from './world/BookCover'
 
 describe('SomiApp tracer bullet', () => {
   it('keeps the default sound engine connected to the player through StrictMode effect cleanup', async () => {
@@ -116,11 +117,18 @@ describe('SomiApp tracer bullet', () => {
       expect(getBook()).toHaveAttribute('data-phase', 'closed')
       expect(document.querySelector('.somi-room')).toHaveAttribute('inert')
 
+      // The cover turns first; the spread only rises once the camera dives into it
       await user.click(cover)
-      expect(getBook()).toHaveAttribute('data-phase', 'standing')
+      expect(getBook()).toHaveAttribute('data-phase', 'closed')
 
       act(() => {
-        vi.advanceTimersByTime(1200)
+        vi.advanceTimersByTime(COVER_REVEAL_MS)
+      })
+      expect(getBook()).toHaveAttribute('data-phase', 'standing')
+      expect(screen.getByRole('button', { name: '翻開 Somi 紙雕夜' })).toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(COVER_OPEN_MS - COVER_REVEAL_MS)
       })
       expect(screen.queryByRole('button', { name: '翻開 Somi 紙雕夜' })).not.toBeInTheDocument()
       expect(document.querySelector('.somi-room')).not.toHaveAttribute('inert')

@@ -396,8 +396,10 @@ export function SomiApp({
   const handleOpenCover = useCallback(() => {
     // The tap that opens the book also unlocks audio on iOS: the first sound is the cover's paper
     engine.playSfx('open')
-    setBookOpen(true)
   }, [engine])
+
+  // The spread rises as the camera dives into the opened cover, not hidden behind it
+  const handleRevealCover = useCallback(() => setBookOpen(true), [])
 
   const overlayPlacement = isMobile ? 'sheet' : 'popover'
   const modalOpen = activePanel === 'about' || (isMobile && activePanel !== 'none')
@@ -520,7 +522,12 @@ export function SomiApp({
       <AboutModal open={activePanel === 'about'} placement={isMobile ? 'sheet' : 'modal'} onClose={() => closePanel('about')} />
 
       {coverPresent && (
-        <BookCover reducedMotion={reducedMotion} onOpen={handleOpenCover} onGone={() => setCoverPresent(false)} />
+        <BookCover
+          reducedMotion={reducedMotion}
+          onOpen={handleOpenCover}
+          onReveal={handleRevealCover}
+          onGone={() => setCoverPresent(false)}
+        />
       )}
     </div>
   )
