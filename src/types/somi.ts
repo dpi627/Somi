@@ -6,7 +6,7 @@ export type TimerMinutes = 15 | 30 | 45 | 60 | null
 
 export type AppStatus = 'idle' | 'loading' | 'playing' | 'zen' | 'completed'
 
-export type ActivePanel = 'none' | 'timer' | 'noise' | 'about'
+export type ActivePanel = 'none' | 'volume' | 'timer' | 'noise' | 'about'
 
 export type TimePeriod = 'day' | 'evening' | 'late-night' | 'dawn'
 
