@@ -13,7 +13,7 @@ describe('preferences storage contract', () => {
 
     const valid: SomiPreferences = {
       version: 1,
-      trackId: 'slow-tide',
+      trackId: 'moon-tide',
       masterVolume: 0.42,
       noiseType: 'brown',
       noiseLevel: 0.7,
@@ -24,10 +24,10 @@ describe('preferences storage contract', () => {
     expect(normalizePreferences(null)).toEqual(DEFAULT_PREFERENCES)
     expect(normalizePreferences(undefined)).toEqual(DEFAULT_PREFERENCES)
     expect(normalizePreferences('somi_prefs_v1')).toEqual(DEFAULT_PREFERENCES)
-    expect(normalizePreferences(['slow-tide'])).toEqual(DEFAULT_PREFERENCES)
+    expect(normalizePreferences(['moon-tide'])).toEqual(DEFAULT_PREFERENCES)
     expect(normalizePreferences({ ...valid, version: 2 })).toEqual(DEFAULT_PREFERENCES)
     expect(normalizePreferences({ ...valid, version: '1' })).toEqual(DEFAULT_PREFERENCES)
-    expect(normalizePreferences({ trackId: 'quiet-rain' })).toEqual(DEFAULT_PREFERENCES)
+    expect(normalizePreferences({ trackId: 'bamboo-rain' })).toEqual(DEFAULT_PREFERENCES)
   })
 
   it('normalizes out-of-range volumes, falls back on invalid field values, and strips unexpected keys like sleepComputerOnEnd', () => {
@@ -44,7 +44,7 @@ describe('preferences storage contract', () => {
 
     expect(normalized).toEqual({
       version: 1,
-      trackId: 'deep-mist',
+      trackId: 'cloud-forest',
       masterVolume: 1,
       noiseType: 'off',
       noiseLevel: 0,
@@ -56,7 +56,7 @@ describe('preferences storage contract', () => {
     expect(
       normalizePreferences({
         version: 1,
-        trackId: 'quiet-rain',
+        trackId: 'starry-paddies',
         masterVolume: Number.NaN,
         noiseType: 'pink',
         noiseLevel: Number.POSITIVE_INFINITY,
@@ -64,7 +64,7 @@ describe('preferences storage contract', () => {
       }),
     ).toEqual({
       version: 1,
-      trackId: 'quiet-rain',
+      trackId: 'starry-paddies',
       masterVolume: 0.65,
       noiseType: 'pink',
       noiseLevel: 0.35,
@@ -74,7 +74,7 @@ describe('preferences storage contract', () => {
     expect(
       normalizePreferences({
         version: 1,
-        trackId: 'slow-tide',
+        trackId: 'firefly-creek',
         masterVolume: '0.5',
         noiseType: 123,
         noiseLevel: Number.NEGATIVE_INFINITY,
@@ -82,12 +82,20 @@ describe('preferences storage contract', () => {
       }),
     ).toEqual({
       version: 1,
-      trackId: 'slow-tide',
+      trackId: 'firefly-creek',
       masterVolume: 0.65,
       noiseType: 'off',
       noiseLevel: 0.35,
       timerMinutes: 30,
     })
+  })
+
+  it('migrates the three original v1 soundscapes to their closest new records', () => {
+    const base = { version: 1, masterVolume: 0.5, noiseType: 'off', noiseLevel: 0.35, timerMinutes: 30 }
+    expect(normalizePreferences({ ...base, trackId: 'deep-mist' }).trackId).toBe('cloud-forest')
+    expect(normalizePreferences({ ...base, trackId: 'slow-tide' }).trackId).toBe('moon-tide')
+    expect(normalizePreferences({ ...base, trackId: 'quiet-rain' }).trackId).toBe('bamboo-rain')
+    expect(normalizePreferences({ ...base, trackId: 'constructor' }).trackId).toBe('cloud-forest')
   })
 
   it('round-trips valid preferences through storage and safely handles corrupt JSON, missing storage, and throwing storage access', () => {
@@ -103,7 +111,7 @@ describe('preferences storage contract', () => {
 
     const toSave = {
       version: 1 as const,
-      trackId: 'quiet-rain' as const,
+      trackId: 'bamboo-rain' as const,
       masterVolume: 0.5,
       noiseType: 'pink' as const,
       noiseLevel: 0.8,
@@ -117,7 +125,7 @@ describe('preferences storage contract', () => {
     expect(rawStored).toBeDefined()
     expect(JSON.parse(rawStored!)).toEqual({
       version: 1,
-      trackId: 'quiet-rain',
+      trackId: 'bamboo-rain',
       masterVolume: 0.5,
       noiseType: 'pink',
       noiseLevel: 0.8,
@@ -125,7 +133,7 @@ describe('preferences storage contract', () => {
     })
     expect(loadPreferences(memoryStorage)).toEqual({
       version: 1,
-      trackId: 'quiet-rain',
+      trackId: 'bamboo-rain',
       masterVolume: 0.5,
       noiseType: 'pink',
       noiseLevel: 0.8,

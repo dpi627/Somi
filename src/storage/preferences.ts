@@ -1,5 +1,7 @@
+import { LEGACY_TRACK_IDS, isTrackId } from '../data/tracks'
 import {
   DEFAULT_PREFERENCES,
+  type LegacyTrackId,
   type NoiseType,
   type SomiPreferences,
   type TimerMinutes,
@@ -8,8 +10,13 @@ import {
 
 export const PREFERENCES_STORAGE_KEY = 'somi_prefs_v1'
 
-function isTrackId(value: unknown): value is TrackId {
-  return value === 'deep-mist' || value === 'slow-tide' || value === 'quiet-rain'
+/** Accepts a current track id, or migrates one of the three original v1 soundscapes. */
+function normalizeTrackId(value: unknown): TrackId {
+  if (isTrackId(value)) return value
+  if (typeof value === 'string' && Object.hasOwn(LEGACY_TRACK_IDS, value)) {
+    return LEGACY_TRACK_IDS[value as LegacyTrackId]
+  }
+  return DEFAULT_PREFERENCES.trackId
 }
 
 function isNoiseType(value: unknown): value is NoiseType {
@@ -44,7 +51,7 @@ export function normalizePreferences(raw: unknown): SomiPreferences {
 
   return {
     version: 1,
-    trackId: isTrackId(record.trackId) ? record.trackId : DEFAULT_PREFERENCES.trackId,
+    trackId: normalizeTrackId(record.trackId),
     masterVolume: normalizeUnitInterval(record.masterVolume, DEFAULT_PREFERENCES.masterVolume),
     noiseType: isNoiseType(record.noiseType) ? record.noiseType : DEFAULT_PREFERENCES.noiseType,
     noiseLevel: normalizeUnitInterval(record.noiseLevel, DEFAULT_PREFERENCES.noiseLevel),

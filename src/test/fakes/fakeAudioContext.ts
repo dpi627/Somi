@@ -5,9 +5,11 @@ import type {
   AudioNodeLike,
   AudioParamLike,
   BiquadFilterNodeLike,
+  ConvolverNodeLike,
   DynamicsCompressorNodeLike,
   GainNodeLike,
   OscillatorNodeLike,
+  StereoPannerNodeLike,
 } from '../../audio/audioContextFactory'
 
 export interface ScheduledParamEvent {
@@ -235,6 +237,20 @@ export class FakeAudioBufferSourceNode
   }
 }
 
+export class FakeConvolverNode extends FakeAudioNode implements ConvolverNodeLike {
+  buffer: AudioBufferLike | null = null
+  normalize = true
+}
+
+export class FakeStereoPannerNode extends FakeAudioNode implements StereoPannerNodeLike {
+  readonly pan: FakeAudioParam
+
+  constructor(getCurrentTime: () => number) {
+    super()
+    this.pan = new FakeAudioParam(0, getCurrentTime)
+  }
+}
+
 export class FakeAudioContext implements AudioContextLike {
   currentTime = 0
   readonly sampleRate: number
@@ -247,11 +263,13 @@ export class FakeAudioContext implements AudioContextLike {
   readonly oscillators: FakeOscillatorNode[] = []
   readonly bufferSources: FakeAudioBufferSourceNode[] = []
   readonly buffers: FakeAudioBuffer[] = []
+  readonly convolvers: FakeConvolverNode[] = []
+  readonly panners: FakeStereoPannerNode[] = []
 
   resumeCount = 0
   closeCount = 0
 
-  constructor(sampleRate = 44100) {
+  constructor(sampleRate = 16000) {
     this.sampleRate = sampleRate
   }
 
@@ -292,6 +310,18 @@ export class FakeAudioContext implements AudioContextLike {
   createBufferSource(): FakeAudioBufferSourceNode {
     const node = new FakeAudioBufferSourceNode()
     this.bufferSources.push(node)
+    return node
+  }
+
+  createConvolver(): FakeConvolverNode {
+    const node = new FakeConvolverNode()
+    this.convolvers.push(node)
+    return node
+  }
+
+  createStereoPanner(): FakeStereoPannerNode {
+    const node = new FakeStereoPannerNode(() => this.currentTime)
+    this.panners.push(node)
     return node
   }
 

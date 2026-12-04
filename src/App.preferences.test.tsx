@@ -5,6 +5,7 @@ import { SomiApp } from './App'
 import { PREFERENCES_STORAGE_KEY } from './storage/preferences'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
+import { getPlatter } from './test/somiQueries'
 
 describe('SomiApp local preferences persistence and safe fallback', () => {
   it('persists track, volume, noise, and timer changes to localStorage and restores them on remount without auto-playing', async () => {
@@ -16,7 +17,7 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
     )
 
     // 1. Switch track to Slow Tide
-    await user.click(screen.getByRole('button', { name: /緩慢潮汐.*Slow Tide/i }))
+    await user.click(screen.getByRole('button', { name: '月光潮汐 · Moon Tide' }))
 
     // 2. Adjust master volume to 45%
     fireEvent.change(screen.getByRole('slider', { name: '主音量' }), {
@@ -40,7 +41,7 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
     expect(rawStored).not.toBeNull()
     expect(JSON.parse(rawStored!)).toEqual({
       version: 1,
-      trackId: 'slow-tide',
+      trackId: 'moon-tide',
       masterVolume: 0.45,
       noiseType: 'pink',
       noiseLevel: 0.75,
@@ -56,8 +57,8 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
     )
 
     const rootShell = reloadedRender.container.firstElementChild as HTMLElement
-    expect(rootShell).toHaveAttribute('data-theme-track', 'slow-tide')
-    expect(screen.getByRole('button', { name: /緩慢潮汐.*Slow Tide/i })).toHaveAttribute(
+    expect(rootShell).toHaveAttribute('data-theme-track', 'moon-tide')
+    expect(screen.getByRole('button', { name: '月光潮汐 · Moon Tide' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -84,13 +85,13 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
     await user.keyboard('{Escape}')
 
     // Must remain idle without auto-playing (browser autoplay compliance)
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
+    const orbButton = getPlatter()
     expect(orbButton).toHaveAttribute('data-status', 'idle')
     expect(reloadedEngine.playCalls).toEqual([])
 
     // Manual play after reload uses the restored track
     await user.click(orbButton)
-    expect(reloadedEngine.playCalls).toEqual([{ trackId: 'slow-tide', fadeInSec: 1.5 }])
+    expect(reloadedEngine.playCalls).toEqual([{ trackId: 'moon-tide', fadeInSec: 1.5 }])
     await user.click(orbButton)
 
     // Switching timer to 無限 (null) persists and restores as ∞ across remount
@@ -116,7 +117,7 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
       <SomiApp soundEngine={corruptEngine} platform={new FakePlatformAdapter(false)} />,
     )
 
-    expect(container.firstElementChild).toHaveAttribute('data-theme-track', 'deep-mist')
+    expect(container.firstElementChild).toHaveAttribute('data-theme-track', 'cloud-forest')
     expect((screen.getByRole('slider', { name: '主音量' }) as HTMLInputElement).value).toBe('65')
     expect(screen.queryByTestId('noise-active-indicator')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /睡眠計時器/i })).toHaveTextContent('30:00')
@@ -129,7 +130,7 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({
         version: 2,
-        trackId: 'quiet-rain',
+        trackId: 'bamboo-rain',
         masterVolume: 0.2,
         noiseType: 'brown',
         noiseLevel: 0.9,
@@ -141,7 +142,7 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
     )
     expect(wrongVersionRender.container.firstElementChild).toHaveAttribute(
       'data-theme-track',
-      'deep-mist',
+      'cloud-forest',
     )
     expect(screen.getByRole('button', { name: /睡眠計時器/i })).toHaveTextContent('30:00')
     wrongVersionRender.unmount()
@@ -151,7 +152,7 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({
         version: 1,
-        trackId: 'quiet-rain',
+        trackId: 'quiet-rain', // a v1 id from before the five records: migrates to its new home
         masterVolume: 1.75,
         noiseType: 'white',
         noiseLevel: -0.5,
@@ -165,7 +166,7 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
 
     expect(normalizedRender.container.firstElementChild).toHaveAttribute(
       'data-theme-track',
-      'quiet-rain',
+      'bamboo-rain',
     )
     expect((screen.getByRole('slider', { name: '主音量' }) as HTMLInputElement).value).toBe('100')
     expect(normalizedEngine.masterVolume).toBe(1)
@@ -194,16 +195,16 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
     )
 
     expect(getItemSpy).toHaveBeenCalledWith(PREFERENCES_STORAGE_KEY)
-    expect(container.firstElementChild).toHaveAttribute('data-theme-track', 'deep-mist')
+    expect(container.firstElementChild).toHaveAttribute('data-theme-track', 'cloud-forest')
     expect((screen.getByRole('slider', { name: '主音量' }) as HTMLInputElement).value).toBe('65')
 
-    await user.click(screen.getByRole('button', { name: /窗邊微雨.*Quiet Rain/i }))
+    await user.click(screen.getByRole('button', { name: '竹林夜雨 · Bamboo Rain' }))
     fireEvent.change(screen.getByRole('slider', { name: '主音量' }), {
       target: { value: '50' },
     })
 
     expect(setItemSpy).toHaveBeenCalled()
-    expect(container.firstElementChild).toHaveAttribute('data-theme-track', 'quiet-rain')
+    expect(container.firstElementChild).toHaveAttribute('data-theme-track', 'bamboo-rain')
     expect(soundEngine.masterVolume).toBeCloseTo(0.5, 4)
   })
 
@@ -225,12 +226,12 @@ describe('SomiApp local preferences persistence and safe fallback', () => {
     await user.keyboard('{Escape}')
 
     // Even after changing another preference, sleepComputerOnEnd must stay excluded from storage
-    await user.click(screen.getByRole('button', { name: /緩慢潮汐.*Slow Tide/i }))
+    await user.click(screen.getByRole('button', { name: '月光潮汐 · Moon Tide' }))
 
     const stored = JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY)!)
     expect(stored).toEqual({
       version: 1,
-      trackId: 'slow-tide',
+      trackId: 'moon-tide',
       masterVolume: 0.65,
       noiseType: 'off',
       noiseLevel: 0.35,

@@ -56,6 +56,15 @@ export interface AudioBufferSourceNodeLike extends AudioNodeLike {
   stop(when?: number): void
 }
 
+export interface ConvolverNodeLike extends AudioNodeLike {
+  buffer: AudioBufferLike | null
+  normalize: boolean
+}
+
+export interface StereoPannerNodeLike extends AudioNodeLike {
+  readonly pan: AudioParamLike
+}
+
 export interface AudioContextLike {
   readonly currentTime: number
   readonly sampleRate: number
@@ -67,6 +76,8 @@ export interface AudioContextLike {
   createOscillator(): OscillatorNodeLike
   createBuffer(numberOfChannels: number, length: number, sampleRate: number): AudioBufferLike
   createBufferSource(): AudioBufferSourceNodeLike
+  createConvolver(): ConvolverNodeLike
+  createStereoPanner(): StereoPannerNodeLike
   resume(): Promise<void>
   close(): Promise<void>
 }

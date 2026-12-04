@@ -1,4 +1,4 @@
-import type { TimePeriod, TrackId, TrackMetadata } from '../types/somi'
+import type { AppStatus, TimePeriod, TrackMetadata } from '../types/somi'
 
 export const BRAND_NAME = 'Somi'
 
@@ -21,47 +21,34 @@ export function getGreetingForDate(date: Date = new Date()): string {
   return GREETINGS[getTimePeriod(date)]
 }
 
-export const TRACKS: readonly TrackMetadata[] = [
-  {
-    id: 'deep-mist',
-    title: '深夜微霧',
-    subtitle: 'Deep Mist',
-    accent: '#C9A97E',
-    auraSecondary: '#6B4E2E',
-  },
-  {
-    id: 'slow-tide',
-    title: '緩慢潮汐',
-    subtitle: 'Slow Tide',
-    accent: '#7B8CDE',
-    auraSecondary: '#374480',
-  },
-  {
-    id: 'quiet-rain',
-    title: '窗邊微雨',
-    subtitle: 'Quiet Rain',
-    accent: '#7FA99B',
-    auraSecondary: '#34544B',
-  },
-] as const
+export const COVER_COPY = {
+  title: 'Somi',
+  subtitle: '福爾摩沙的夜',
+  hint: '輕觸書封，翻開今晚',
+  openLabel: '翻開 Somi 紙雕夜',
+} as const
 
-export const TRACK_BY_ID: Record<TrackId, TrackMetadata> = {
-  'deep-mist': TRACKS[0],
-  'slow-tide': TRACKS[1],
-  'quiet-rain': TRACKS[2],
+/** The accessible name of the record on the platter: what tapping it will do now. */
+export function platterLabel(track: TrackMetadata, status: AppStatus): string {
+  const name = `${track.title} · ${track.subtitle}`
+  if (status === 'playing' || status === 'zen') return `暫停 ${name}`
+  if (status === 'loading') return `正在準備 ${name}`
+  return `播放 ${name}`
 }
 
-export const ORB_HINTS = {
-  idle: '輕觸光球開始陪伴',
-  loading: '正在輕輕鋪陳夜色…',
-  playing: '正在陪伴中 · 輕觸暫停',
-  zen: '正在陪伴中 · 輕觸暫停',
-  completed: '晚安，祝你好夢 · 輕觸光球重新陪伴',
+export const STATUS_HINTS = {
+  idle: '把唱片放上唱盤，輕觸唱片開始',
+  loading: '唱臂正慢慢落下…',
+  playing: '正在陪伴中 · 輕觸唱片暫停',
+  zen: '正在陪伴中 · 輕觸唱片暫停',
+  completed: '晚安，祝你好夢 · 輕觸唱片重新開始',
 } as const
+
+export const SWIPE_HINT = '左右滑動唱片或書頁換一首'
 
 export const GOODNIGHT_COPY = {
   title: '晚安，夜深了',
-  subtitle: '願這段靜謐陪伴你安穩入眠 · 輕觸光球可再次開始',
+  subtitle: '願這段靜謐陪伴你安穩入眠 · 輕觸唱片可再次開始',
 } as const
 
 export interface ShortcutHint {
@@ -71,17 +58,19 @@ export interface ShortcutHint {
 
 export const ABOUT_COPY = {
   title: '關於 Somi',
-  acousticHeading: '聲學設計原則',
+  intro:
+    '床頭的紙雕夜：五個台灣夜晚的角落，各有一隻熟睡的特有種小動物。把唱片放上唱盤，讓音樂陪你慢慢睡著。',
+  acousticHeading: '聲音的設計',
   summary:
-    '採即時聲學合成環境音景並支援疊加粉紅／布朗噪音，全路徑套用 ≤ 4 kHz 柔和低通濾波、統一響度與防削波保護，並以 1.5 秒平滑淡變與最後 60 秒指數淡出避免突兀聲響與刺眼光害。',
+    '每首都是即時合成的毛氈鋼琴、豎琴與暖鐘樂譜，疊加台灣夜間的自然聲，也可再鋪一層粉紅／布朗噪音。播放時音樂會隨「入睡弧線」逐漸變慢、變稀疏、變暗，最後溶進自然聲。全程套用 ≤ 4 kHz 柔和低通、統一響度與防削波保護，並以 1.5 秒平滑淡變與最後 60 秒指數淡出避免突兀聲響。',
   shortcutsHeading: '鍵盤快捷鍵',
   shortcuts: [
     { keys: 'Space', label: '播放／暫停' },
-    { keys: '← / →', label: '切換上一首／下一首音景' },
+    { keys: '← / →', label: '換上一張／下一張唱片' },
     { keys: '↑ / ↓', label: '微調主音量（±5%）' },
     { keys: 'M', label: '靜音切換' },
     { keys: 'Z', label: '手動進出 Zen Mode' },
-    { keys: 'Esc', label: '關閉彈出面板與視窗' },
+    { keys: 'Esc', label: '關閉展開的紙條與視窗' },
   ] satisfies readonly ShortcutHint[],
   disclaimerHeading: 'General Wellness 合規聲明',
   disclaimer: '本應用僅提供放鬆與營造睡眠氛圍之用，非醫療器材，亦不具診斷或治療失眠之功效。',
