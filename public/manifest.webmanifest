@@ -1,12 +1,12 @@
 {
   "name": "Somi — 夜間助眠陪伴",
   "short_name": "Somi",
-  "description": "低刺激夜間陪伴與即時聲學環境音景，協助平緩睡前節奏（僅供放鬆與營造睡眠氛圍之用）。",
+  "description": "紙雕立體書裡的台灣夜晚：放上黑膠唱片，聽即時合成的入睡音樂與自然聲，陪你平緩睡前節奏（僅供放鬆與營造睡眠氛圍之用）。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0B1015",
-  "theme_color": "#0B1015",
+  "background_color": "#151a2e",
+  "theme_color": "#151a2e",
   "icons": [
     {
       "src": "./icons/icon-192.png",
