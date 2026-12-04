@@ -1,19 +1,17 @@
 import { useId } from 'react'
-import { useClickOutside } from '../hooks/useClickOutside'
 import type { NoiseType } from '../types/somi'
-import { hexToRgba } from '../utils/colorAndMath'
 import { RangeSlider, toPercent } from './RangeSlider'
-import { ResponsiveOverlay } from './ResponsiveOverlay'
+import { ResponsiveOverlay, type OverlayPlacement } from './ResponsiveOverlay'
 
-export interface NoiseTriggerButtonProps {
+interface NoiseTriggerButtonProps {
   open: boolean
   noiseType: NoiseType
-  accentColor: string
   onToggle: () => void
 }
 
-export interface NoisePanelProps {
+interface NoisePanelProps {
   open: boolean
+  placement: OverlayPlacement
   noiseType: NoiseType
   noiseLevel: number
   accentColor: string
@@ -22,72 +20,37 @@ export interface NoisePanelProps {
   onNoiseLevelChange: (level: number) => void
 }
 
-const NOISE_OPTIONS: ReadonlyArray<{ type: NoiseType; label: string }> = [
-  { type: 'off', label: '關閉' },
-  { type: 'pink', label: '粉紅噪音' },
-  { type: 'brown', label: '布朗噪音' },
-]
+const NOISE_LABELS: Record<NoiseType, string> = { off: '關閉', pink: '粉紅噪音', brown: '布朗噪音' }
+const NOISE_OPTIONS: readonly NoiseType[] = ['off', 'pink', 'brown']
 
-/**
- * Low-profile wave/grain trigger button for the Control Dock with an active accent dot indicator.
- */
-export function NoiseTriggerButton({
-  open,
-  noiseType,
-  accentColor,
-  onToggle,
-}: NoiseTriggerButtonProps) {
-  const isActive = noiseType !== 'off'
-
+export function NoiseTriggerButton({ open, noiseType, onToggle }: NoiseTriggerButtonProps) {
   return (
     <button
       type="button"
       data-noise-trigger="true"
       onClick={onToggle}
       aria-label="柔和底噪微調"
+      aria-description={NOISE_LABELS[noiseType]}
       aria-expanded={open}
       aria-haspopup="dialog"
-      className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer hover:bg-[rgba(220,224,234,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
-      style={{
-        backgroundColor: open
-          ? hexToRgba(accentColor, 0.14)
-          : isActive
-            ? hexToRgba(accentColor, 0.1)
-            : 'transparent',
-        color: isActive || open ? accentColor : 'rgba(220, 224, 234, 0.52)',
-      }}
+      aria-controls={open ? 'somi-noise' : undefined}
+      className="somi-control somi-action"
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 20 20"
-        fill="none"
-        className="w-[18px] h-[18px]"
-      >
-        <path
-          d="M4 11.5V8.5M8 14.5V5.5M12 13V7M16 11.5V8.5"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-      </svg>
-
-      {isActive && (
-        <span
-          data-testid="noise-active-indicator"
-          aria-hidden="true"
-          className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full"
-          style={{ backgroundColor: accentColor }}
-        />
-      )}
+      <span className="somi-action-label">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+          <path d="M4 11.5v-3M8 14.5v-9M12 13V7M16 11.5v-3" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+        </svg>
+        底噪
+      </span>
+      <strong>{NOISE_LABELS[noiseType]}</strong>
+      {noiseType !== 'off' && <span data-testid="noise-active-indicator" aria-hidden="true" className="somi-action-indicator somi-noise-dot" />}
     </button>
   )
 }
 
-/**
- * Frosted Popover (desktop) / Bottom Sheet (mobile) for choosing ambient noise color and blend level.
- */
 export function NoisePanel({
   open,
+  placement,
   noiseType,
   noiseLevel,
   accentColor,
@@ -97,90 +60,43 @@ export function NoisePanel({
 }: NoisePanelProps) {
   const sliderId = useId()
   const isOff = noiseType === 'off'
-  const levelPercent = toPercent(noiseLevel)
-
-  useClickOutside({
-    active: open,
-    ignoreSelector: '[role="dialog"], [data-testid="overlay-backdrop"], [data-noise-trigger="true"]',
-    onOutsideClick: onClose,
-  })
 
   return (
-    <ResponsiveOverlay open={open} onClose={onClose} ariaLabel="柔和底噪微調">
-      <div className="flex flex-col">
-        <h2 className="text-[13px] md:text-[14px] font-medium tracking-[0.04em] text-[rgba(220,224,234,0.85)] mb-3.5">
-          柔和底噪微調
-        </h2>
-
-        <div
-          role="group"
-          aria-label="底噪類型"
-          className="grid grid-cols-3 gap-2 mb-5"
-        >
-          {NOISE_OPTIONS.map((option) => {
-            const selected = noiseType === option.type
-            return (
-              <button
-                key={option.type}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onNoiseTypeChange(option.type)}
-                className="min-h-[44px] px-3 rounded-full text-[13px] md:text-[14px] transition-colors flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)]"
-                style={{
-                  backgroundColor: selected
-                    ? hexToRgba(accentColor, 0.14)
-                    : 'rgba(220, 224, 234, 0.04)',
-                  color: selected ? accentColor : 'rgba(220, 224, 234, 0.52)',
-                  border: selected
-                    ? `1px solid ${hexToRgba(accentColor, 0.4)}`
-                    : '1px solid rgba(220, 224, 234, 0.08)',
-                  fontWeight: selected ? 500 : 400,
-                }}
-              >
-                {option.label}
-              </button>
-            )
-          })}
+    <ResponsiveOverlay
+      id="somi-noise"
+      open={open}
+      placement={placement}
+      onClose={onClose}
+      ariaLabel="柔和底噪微調"
+      triggerSelector="[data-noise-trigger]"
+    >
+      <div role="group" aria-label="底噪類型" className="somi-options">
+        {NOISE_OPTIONS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={noiseType === option}
+            onClick={() => onNoiseTypeChange(option)}
+            className="somi-control somi-option"
+          >
+            {NOISE_LABELS[option]}
+          </button>
+        ))}
+      </div>
+      <div className="somi-panel-level">
+        <div className="somi-panel-level-label">
+          <label htmlFor={sliderId}>底噪疊加比例</label>
+          <span aria-hidden="true" className="font-numeric">{toPercent(noiseLevel)}%</span>
         </div>
-
-        <div
-          className={`flex flex-col gap-2 transition-opacity duration-200 ${
-            isOff ? 'opacity-45' : 'opacity-100'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <label
-              htmlFor={sliderId}
-              className="text-[12px] leading-4 font-medium text-[rgba(220,224,234,0.52)]"
-            >
-              底噪疊加比例
-            </label>
-            <span
-              className="font-numeric text-[12px] leading-4 font-medium"
-              style={{
-                color: isOff ? 'rgba(220, 224, 234, 0.30)' : accentColor,
-              }}
-            >
-              {levelPercent}%
-            </span>
-          </div>
-
-          <RangeSlider
-            id={sliderId}
-            value={noiseLevel}
-            accentColor={accentColor}
-            ariaLabel="底噪疊加比例"
-            ariaValuetext={`${levelPercent}%`}
-            disabled={isOff}
-            dimmed={isOff}
-            thumbSizeClassName="w-3 h-3 md:w-3.5 md:h-3.5"
-            onChange={onNoiseLevelChange}
-          />
-
-          <p className="text-[12px] leading-4 text-[rgba(220,224,234,0.52)]">
-            由主音量統一控制整體大小
-          </p>
-        </div>
+        <RangeSlider
+          id={sliderId}
+          value={noiseLevel}
+          accentColor={accentColor}
+          ariaLabel="底噪疊加比例"
+          disabled={isOff}
+          onChange={onNoiseLevelChange}
+        />
+        <p className="somi-secondary">由主音量統一控制整體大小</p>
       </div>
     </ResponsiveOverlay>
   )

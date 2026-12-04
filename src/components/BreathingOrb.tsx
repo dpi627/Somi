@@ -1,5 +1,5 @@
 import gsap from 'gsap'
-import { useEffect, useRef, type MouseEvent, type PointerEvent, type TouchEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type TouchEvent } from 'react'
 import { ORB_HINTS, TRACKS, TRACK_BY_ID } from '../data/copy'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { useTrackCrossfade } from '../hooks/useTrackCrossfade'
@@ -7,6 +7,8 @@ import type { AppStatus, TrackId } from '../types/somi'
 import { hexToRgba } from '../utils/colorAndMath'
 
 const SWIPE_THRESHOLD_PX = 48
+const TAP_SLOP_PX = 8
+const ORBIT_STEP = 360 / TRACKS.length
 
 export interface BreathingOrbProps {
   status: AppStatus
@@ -33,14 +35,28 @@ export function BreathingOrb({
   const coreRef = useRef<HTMLSpanElement>(null)
   const activeTrack = TRACK_BY_ID[trackId]
   const accentColor = activeTrack.accent
+  const trackIndex = TRACKS.findIndex((track) => track.id === trackId)
+  const orbitRef = useRef({ index: trackIndex, angle: -trackIndex * ORBIT_STEP })
 
   useTrackCrossfade(orbRef, trackId, isReducedMotion)
+  useLayoutEffect(() => {
+    const orbit = orbitRef.current
+    if (orbit.index !== trackIndex) {
+      const forward = (trackIndex - orbit.index + TRACKS.length) % TRACKS.length === 1
+      orbit.angle += forward ? -ORBIT_STEP : ORBIT_STEP
+      orbit.index = trackIndex
+    }
+    orbRef.current?.style.setProperty('--somi-track-angle', orbit.angle + 'deg')
+  }, [trackIndex])
+
   const gestureRef = useRef<{
     active: boolean
     source: 'pointer' | 'touch' | null
     pointerId: number | null
     startX: number
     startY: number
+    moved: boolean
+    axis: 'x' | 'y' | null
     suppressNextClick: boolean
     suppressTimer: ReturnType<typeof setTimeout> | null
   }>({
@@ -49,6 +65,8 @@ export function BreathingOrb({
     pointerId: null,
     startX: 0,
     startY: 0,
+    moved: false,
+    axis: null,
     suppressNextClick: false,
     suppressTimer: null,
   })
@@ -86,20 +104,40 @@ export function BreathingOrb({
     }, 400)
   }
 
+  const resetDrag = () => {
+    const button = orbRef.current
+    button?.removeAttribute('data-orb-dragging')
+    button?.style.removeProperty('--somi-drag-angle')
+  }
+
+  const moveGesture = (x: number, y: number) => {
+    const gesture = gestureRef.current
+    const dx = x - gesture.startX
+    const dy = y - gesture.startY
+    if (!gesture.axis && Math.max(Math.abs(dx), Math.abs(dy)) > TAP_SLOP_PX) {
+      gesture.moved = true
+      gesture.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+    }
+    if (gesture.axis === 'x' && !isReducedMotion) {
+      const angle = Math.max(-22, Math.min(22, dx * 0.3))
+      orbRef.current?.setAttribute('data-orb-dragging', '')
+      orbRef.current?.style.setProperty('--somi-drag-angle', angle + 'deg')
+    }
+  }
+
   const completeSwipe = (endX: number, endY: number) => {
     const gesture = gestureRef.current
+    moveGesture(endX, endY)
     const dx = endX - gesture.startX
-    const dy = endY - gesture.startY
     gesture.active = false
     gesture.source = null
     gesture.pointerId = null
+    resetDrag()
 
-    if (Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy)) {
-      const handler = dx < 0 ? onSwipeNext : onSwipePrev
-      if (handler) {
-        armClickSuppression()
-        handler()
-      }
+    if (gesture.moved) armClickSuppression()
+    if (gesture.axis === 'x' && Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(endY - gesture.startY)) {
+      if (dx < 0) onSwipeNext?.()
+      else onSwipePrev?.()
     }
   }
 
@@ -110,15 +148,17 @@ export function BreathingOrb({
     pointerId: number | null,
   ) => {
     const gesture = gestureRef.current
+    if (gesture.active) return false
     clearSuppressTimer()
     gesture.suppressNextClick = false
-    if (gesture.active && gesture.source !== source) return false
 
     gesture.active = true
     gesture.source = source
     gesture.pointerId = pointerId
     gesture.startX = startX
     gesture.startY = startY
+    gesture.moved = false
+    gesture.axis = null
     return true
   }
 
@@ -128,10 +168,16 @@ export function BreathingOrb({
       gesture.active = false
       gesture.source = null
       gesture.pointerId = null
+      if (gesture.moved) armClickSuppression()
+      resetDrag()
     }
   }
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.isPrimary === false) {
+      if (event.pointerType === 'touch') cancelGesture('pointer')
+      return
+    }
     if (event.button !== undefined && event.button !== 0) return
     if (!startGesture('pointer', event.clientX, event.clientY, event.pointerId ?? null)) return
     try {
@@ -148,9 +194,21 @@ export function BreathingOrb({
     completeSwipe(event.clientX, event.clientY)
   }
 
-  const handlePointerCancel = () => cancelGesture('pointer')
+  const handlePointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    if (gestureRef.current.source === 'pointer' && gestureRef.current.pointerId === event.pointerId) {
+      moveGesture(event.clientX, event.clientY)
+    }
+  }
+
+  const handlePointerCancel = (event: PointerEvent<HTMLButtonElement>) => {
+    if (gestureRef.current.pointerId === event.pointerId) cancelGesture('pointer')
+  }
 
   const handleTouchStart = (event: TouchEvent<HTMLButtonElement>) => {
+    if (event.touches.length !== 1) {
+      cancelGesture('touch')
+      return
+    }
     const touch = event.touches?.[0] ?? event.changedTouches?.[0]
     if (!touch) return
     startGesture('touch', touch.clientX, touch.clientY, null)
@@ -166,9 +224,14 @@ export function BreathingOrb({
 
   const handleTouchCancel = () => cancelGesture('touch')
 
+  const handleTouchMove = (event: TouchEvent<HTMLButtonElement>) => {
+    const touch = event.touches[0]
+    if (gestureRef.current.source === 'touch' && touch) moveGesture(touch.clientX, touch.clientY)
+  }
+
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     const gesture = gestureRef.current
-    if (gesture.suppressNextClick) {
+    if (gesture.suppressNextClick && event.detail > 0) {
       clearSuppressTimer()
       gesture.suppressNextClick = false
       event.preventDefault()
@@ -221,9 +284,12 @@ export function BreathingOrb({
       type="button"
       onClick={handleClick}
       onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
+      onLostPointerCapture={handlePointerCancel}
       onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchCancel}
       aria-label={ariaLabel}
@@ -231,7 +297,7 @@ export function BreathingOrb({
       data-status={status}
       data-orb-button="true"
       data-reduced-motion={isReducedMotion ? 'true' : 'false'}
-      className={`group relative flex items-center justify-center rounded-full w-[56vw] h-[56vw] min-w-[200px] min-h-[200px] ${isPlaying ? 'md:w-[280px] md:h-[280px]' : 'md:w-[260px] md:h-[260px]'} focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(220,224,234,0.28)] cursor-pointer select-none touch-pan-y`}
+      className="somi-orb"
     >
       {isLoading && (
         <span
@@ -274,6 +340,20 @@ export function BreathingOrb({
             }}
           />
         ))}
+        <span className="somi-orbit-lines">
+          <span className="somi-orbit-ellipse" />
+          <span className="somi-orbit-rotor" data-orbit="">
+            <span className="somi-orbit-arc" />
+            {TRACKS.map((track, index) => (
+              <span
+                key={track.id}
+                className="somi-orbit-point"
+                data-active={track.id === trackId}
+                style={{ transform: 'rotate(' + index * ORBIT_STEP + 'deg)' }}
+              />
+            ))}
+          </span>
+        </span>
       </span>
 
       <span
