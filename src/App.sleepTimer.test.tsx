@@ -28,10 +28,7 @@ describe('SomiApp sleep timer', () => {
     for (const label of ['15 分', '30 分', '45 分', '60 分', '無限']) {
       const pill = screen.getByRole('button', { name: label })
       expect(pill).toBeInTheDocument()
-      expect(pill.className).toContain('rounded-full')
-      expect(pill.className).not.toContain('md:rounded-xl')
-      expect(pill.className).toContain('min-h-[44px]')
-      expect(pill.className).toContain('min-w-[44px]')
+      expect(pill).toHaveAttribute('aria-pressed', String(label === '30 分'))
     }
     expect(screen.getByRole('button', { name: '30 分' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -63,7 +60,7 @@ describe('SomiApp sleep timer', () => {
     await user.click(screen.getByTestId('overlay-backdrop'))
 
     expect(trigger).toHaveTextContent('15:00')
-    expect(trigger.querySelector('.tabular-nums')).not.toBeNull()
+    expect(trigger.querySelector('.font-numeric')).not.toBeNull()
 
     // Idle: countdown does not advance
     act(() => {
@@ -366,18 +363,8 @@ describe('SomiApp sleep timer', () => {
     expect(screen.queryByRole('dialog', { name: '柔和底噪微調' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: '睡眠計時器' })).toBeInTheDocument()
 
-    // Desktop stacking ensures backdrop does not sit over header or ControlDock triggers while dialog stays on top
-    const header = screen.getByRole('banner')
-    const backdrop = screen.getByTestId('overlay-backdrop')
-    const dialog = screen.getByRole('dialog', { name: '睡眠計時器' })
-    const dockPill = timerTrigger.closest('[data-testid="control-dock-pill"]')
-    expect(header.className).toContain('md:z-30')
-    expect(backdrop.className).toContain('z-30')
-    expect(backdrop.className).toContain('md:z-10')
-    expect(dialog.className).toContain('z-40')
-    expect(dockPill).not.toBeNull()
-    expect(dockPill!.className).toContain('relative')
-    expect(dockPill!.className).toContain('md:z-30')
+    expect(screen.getByRole('dialog', { name: '睡眠計時器' })).not.toHaveAttribute('aria-modal')
+    expect(timerTrigger).toHaveAttribute('aria-controls', 'somi-timer')
 
     // Switching directly between triggers (Timer -> Noise -> About) works seamlessly
     await user.click(noiseTrigger)

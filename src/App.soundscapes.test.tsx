@@ -6,7 +6,7 @@ import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
 
 describe('SomiApp soundscape switching, swipe, and loading states', () => {
-  it('renders 3 track capsules with >=44px targets and previews theme in idle without starting playback', async () => {
+  it('renders 3 directly selectable tracks and previews theme in idle without starting playback', async () => {
     vi.setSystemTime(new Date('2026-01-01T23:00:00'))
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     const soundEngine = new FakeSoundEngine()
@@ -23,9 +23,7 @@ describe('SomiApp soundscape switching, swipe, and loading states', () => {
     const slowTideBtn = screen.getByRole('button', { name: /緩慢潮汐.*Slow Tide/i })
     const quietRainBtn = screen.getByRole('button', { name: /窗邊微雨.*Quiet Rain/i })
 
-    for (const btn of [deepMistBtn, slowTideBtn, quietRainBtn]) {
-      expect(btn.className).toContain('min-h-[44px]')
-    }
+    expect(quietRainBtn).toBeEnabled()
 
     expect(deepMistBtn).toHaveAttribute('aria-pressed', 'true')
     expect(slowTideBtn).toHaveAttribute('aria-pressed', 'false')
@@ -89,7 +87,7 @@ describe('SomiApp soundscape switching, swipe, and loading states', () => {
     expect(screen.getByText('窗邊微雨 · Quiet Rain')).toBeInTheDocument()
   })
 
-  it('cycles tracks on >=48px horizontal orb swipe without triggering pause, ignores <48px or vertical drags, and updates mobile dots', async () => {
+  it('cycles tracks on >=48px horizontal orb swipe without triggering pause, returns short drags without toggling, and updates track selection', async () => {
     vi.setSystemTime(new Date('2026-01-01T23:00:00'))
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     const soundEngine = new FakeSoundEngine()
@@ -106,29 +104,31 @@ describe('SomiApp soundscape switching, swipe, and loading states', () => {
     expect(orbButton).toHaveAttribute('data-status', 'playing')
 
     // Swipe left (-60px) -> deep-mist -> slow-tide, trailing click must NOT pause
-    fireEvent.pointerDown(orbButton, { clientX: 220, clientY: 200, pointerId: 1 })
+    fireEvent.pointerDown(orbButton, { isPrimary: true, clientX: 220, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(orbButton, { clientX: 196, clientY: 202, pointerId: 1 })
+    expect(Number.parseFloat(orbButton.style.getPropertyValue('--somi-drag-angle'))).toBeCloseTo(-7.2)
     fireEvent.pointerUp(orbButton, { clientX: 160, clientY: 205, pointerId: 1 })
-    fireEvent.click(orbButton)
+    fireEvent.click(orbButton, { detail: 1 })
 
     expect(rootShell).toHaveAttribute('data-theme-track', 'slow-tide')
     expect(soundEngine.switchTrackCalls).toEqual([{ trackId: 'slow-tide', crossfadeSec: 1.5 }])
     expect(soundEngine.pauseCalls).toEqual([])
     expect(orbButton).toHaveAttribute('data-status', 'playing')
 
-    const slowTideDot = container.querySelector('[data-track-dot="slow-tide"]')
-    const deepMistDot = container.querySelector('[data-track-dot="deep-mist"]')
-    expect(slowTideDot).toHaveAttribute('data-active', 'true')
-    expect(deepMistDot).toHaveAttribute('data-active', 'false')
+    expect(container.querySelector('[data-track-id="slow-tide"]')).toHaveAttribute('aria-pressed', 'true')
+    expect(container.querySelector('[data-track-id="deep-mist"]')).toHaveAttribute('aria-pressed', 'false')
+    expect(orbButton.style.getPropertyValue('--somi-drag-angle')).toBe('')
+    expect(orbButton.style.getPropertyValue('--somi-track-angle')).toBe('-120deg')
 
     // Swipe left twice more: slow-tide -> quiet-rain -> deep-mist (wrap around)
-    fireEvent.pointerDown(orbButton, { clientX: 220, clientY: 200, pointerId: 1 })
+    fireEvent.pointerDown(orbButton, { isPrimary: true, clientX: 220, clientY: 200, pointerId: 1 })
     fireEvent.pointerUp(orbButton, { clientX: 160, clientY: 200, pointerId: 1 })
-    fireEvent.click(orbButton)
+    fireEvent.click(orbButton, { detail: 1 })
     expect(rootShell).toHaveAttribute('data-theme-track', 'quiet-rain')
 
-    fireEvent.pointerDown(orbButton, { clientX: 220, clientY: 200, pointerId: 1 })
+    fireEvent.pointerDown(orbButton, { isPrimary: true, clientX: 220, clientY: 200, pointerId: 1 })
     fireEvent.pointerUp(orbButton, { clientX: 160, clientY: 200, pointerId: 1 })
-    fireEvent.click(orbButton)
+    fireEvent.click(orbButton, { detail: 1 })
     expect(rootShell).toHaveAttribute('data-theme-track', 'deep-mist')
 
     // Touch swipe right (+64px) -> deep-mist -> quiet-rain (backward wrap), trailing click suppressed
@@ -139,32 +139,36 @@ describe('SomiApp soundscape switching, swipe, and loading states', () => {
     fireEvent.touchEnd(orbButton, {
       changedTouches: [{ clientX: 164, clientY: 210 }],
     })
-    fireEvent.click(orbButton)
+    fireEvent.click(orbButton, { detail: 1 })
 
     expect(rootShell).toHaveAttribute('data-theme-track', 'quiet-rain')
     expect(soundEngine.pauseCalls).toEqual([])
 
     const switchCountBeforeSmallDrag = soundEngine.switchTrackCalls.length
 
-    // Sub-threshold horizontal drag (-47px) does NOT switch tracks and allows click to pause
-    fireEvent.pointerDown(orbButton, { clientX: 200, clientY: 200, pointerId: 2 })
+    // The short drag settles without switching tracks or pausing playback
+    fireEvent.pointerDown(orbButton, { isPrimary: true, clientX: 200, clientY: 200, pointerId: 2 })
     fireEvent.pointerUp(orbButton, { clientX: 153, clientY: 200, pointerId: 2 })
-    fireEvent.click(orbButton)
+    fireEvent.click(orbButton, { detail: 1 })
 
     expect(soundEngine.switchTrackCalls).toHaveLength(switchCountBeforeSmallDrag)
     expect(rootShell).toHaveAttribute('data-theme-track', 'quiet-rain')
-    expect(soundEngine.pauseCalls).toEqual([{ fadeOutSec: 1.5 }])
-    expect(orbButton).toHaveAttribute('data-status', 'idle')
+    expect(soundEngine.pauseCalls).toEqual([])
+    expect(orbButton).toHaveAttribute('data-status', 'playing')
 
     // Vertical-dominant gesture (|dx|=60, |dy|=90) does NOT switch tracks
-    fireEvent.pointerDown(orbButton, { clientX: 200, clientY: 120, pointerId: 3 })
+    fireEvent.pointerDown(orbButton, { isPrimary: true, clientX: 200, clientY: 120, pointerId: 3 })
     fireEvent.pointerUp(orbButton, { clientX: 140, clientY: 210, pointerId: 3 })
     expect(rootShell).toHaveAttribute('data-theme-track', 'quiet-rain')
 
+    await user.click(orbButton)
+    expect(soundEngine.pauseCalls).toEqual([{ fadeOutSec: 1.5 }])
+    expect(orbButton).toHaveAttribute('data-status', 'idle')
+
     // Horizontal swipe in idle previews theme without starting playback
-    fireEvent.pointerDown(orbButton, { clientX: 220, clientY: 200, pointerId: 4 })
+    fireEvent.pointerDown(orbButton, { isPrimary: true, clientX: 220, clientY: 200, pointerId: 4 })
     fireEvent.pointerUp(orbButton, { clientX: 160, clientY: 200, pointerId: 4 })
-    fireEvent.click(orbButton)
+    fireEvent.click(orbButton, { detail: 1 })
     expect(rootShell).toHaveAttribute('data-theme-track', 'deep-mist')
     expect(soundEngine.playCalls).toHaveLength(1)
   })

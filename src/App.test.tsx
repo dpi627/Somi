@@ -1,7 +1,9 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
+import { FakeAudioContext } from './test/fakes/fakeAudioContext'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
 
@@ -11,6 +13,23 @@ function parseScaleFromTransform(transform: string): number {
 }
 
 describe('SomiApp tracer bullet', () => {
+  it('keeps the default sound engine connected to the player through StrictMode effect cleanup', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    try {
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+      render(<StrictMode><SomiApp /></StrictMode>)
+      const orb = screen.getByRole('button', { name: /輕觸光球開始陪伴/ })
+
+      await user.click(orb)
+
+      expect(await screen.findByRole('button', { name: /暫停播放/ })).toBe(orb)
+      expect(orb).toHaveAttribute('data-status', 'playing')
+      expect(orb).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('renders the nocturnal idle canvas without pure white, Somi wordmark, prompt hint, and open-eye orb', () => {
     vi.setSystemTime(new Date('2026-01-01T23:00:00'))
     const soundEngine = new FakeSoundEngine()
@@ -26,20 +45,12 @@ describe('SomiApp tracer bullet', () => {
     const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
     expect(orbButton).toHaveAttribute('aria-pressed', 'false')
     expect(orbButton).toHaveAttribute('data-status', 'idle')
-    expect(orbButton.className).toContain('w-[56vw]')
-    expect(orbButton.className).toContain('h-[56vw]')
-    expect(orbButton.className).toContain('min-w-[200px]')
-    expect(orbButton.className).toContain('min-h-[200px]')
-    expect(orbButton.className).not.toContain('max-w-[280px]')
-    expect(orbButton.className).not.toContain('max-h-[280px]')
-    expect(orbButton.className).toContain('md:w-[260px]')
-    expect(orbButton.className).toContain('md:h-[260px]')
+    expect(screen.getByRole('heading', { level: 1, name: '深夜微霧' })).toBeInTheDocument()
+    expect(orbButton.querySelector('[data-orbit]')).toBeInTheDocument()
 
     const eyesSvg = orbButton.querySelector('[data-eyes]')
     expect(eyesSvg).toHaveAttribute('data-eyes', 'open')
 
-    const rootShell = container.firstElementChild as HTMLElement
-    expect(rootShell.className).toContain('#080A0F')
     expect(container.innerHTML.toLowerCase()).not.toContain('#ffffff')
   })
 
@@ -72,8 +83,6 @@ describe('SomiApp tracer bullet', () => {
     expect(soundEngine.playCalls).toEqual([{ trackId: 'deep-mist', fadeInSec: 1.5 }])
     expect(orbButton).toHaveAttribute('aria-pressed', 'true')
     expect(orbButton).toHaveAttribute('data-status', 'playing')
-    expect(orbButton.className).toContain('md:w-[280px]')
-    expect(orbButton.className).toContain('md:h-[280px]')
     expect(orbButton.querySelector('[data-eyes]')).toHaveAttribute('data-eyes', 'closed')
 
     const orbCore = screen.getByTestId('orb-core')

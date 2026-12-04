@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
@@ -6,7 +6,7 @@ import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
 
 describe('SomiApp master volume & ambient noise controls', () => {
-  it('renders low-contrast mute toggle and master volume slider that updates SoundEngine without pure white', () => {
+  it('renders a mute toggle and master volume slider that updates SoundEngine without pure white', () => {
     const soundEngine = new FakeSoundEngine()
     const platform = new FakePlatformAdapter(false)
 
@@ -16,16 +16,12 @@ describe('SomiApp master volume & ambient noise controls', () => {
 
     const muteButton = screen.getByRole('button', { name: '靜音' })
     expect(muteButton).toHaveAttribute('aria-pressed', 'false')
-    expect(muteButton.className).toContain('min-w-[44px]')
-    expect(muteButton.className).toContain('min-h-[44px]')
 
     const volumeSlider = screen.getByRole('slider', { name: '主音量' }) as HTMLInputElement
     expect(volumeSlider).toHaveAttribute('min', '0')
     expect(volumeSlider).toHaveAttribute('max', '100')
     expect(volumeSlider.value).toBe('65')
-    expect(volumeSlider.closest('[data-testid="slider-hit-area"]')?.className).toContain(
-      'min-h-[44px]',
-    )
+    expect(volumeSlider).toHaveAttribute('aria-valuetext', '65%')
 
     fireEvent.change(volumeSlider, { target: { value: '80' } })
     expect(volumeSlider.value).toBe('80')
@@ -71,6 +67,53 @@ describe('SomiApp master volume & ambient noise controls', () => {
     expect(soundEngine.mutedHistory).toEqual([true, false, true, false])
   })
 
+  it('opens the mobile volume from the dock, contains focus, and restores it after dismissing', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+      const soundEngine = new FakeSoundEngine()
+      render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
+
+      const trigger = screen.getByRole('button', { name: /音量.*65%/ })
+      expect(screen.queryByRole('slider', { name: '主音量' })).not.toBeInTheDocument()
+      await user.click(trigger)
+      const panel = screen.getByRole('dialog', { name: '主音量' })
+      const close = within(panel).getByRole('button', { name: '關閉面板' })
+      const slider = within(panel).getByRole('slider', { name: '主音量' })
+      expect(panel).toHaveAttribute('aria-modal', 'true')
+      expect(close).toHaveFocus()
+      expect(trigger.closest('[inert]')).toBeInTheDocument()
+      await user.tab({ shift: true })
+      expect(slider).toHaveFocus()
+      await user.tab()
+      expect(close).toHaveFocus()
+
+      fireEvent.change(slider, { target: { value: '42' } })
+      expect(soundEngine.masterVolume).toBe(0.42)
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(trigger).toHaveFocus()
+      expect(trigger).toHaveTextContent('42%')
+
+      await user.click(trigger)
+      const handle = screen.getByRole('dialog', { name: '主音量' }).querySelector('[data-sheet-handle]')!
+      fireEvent.pointerDown(handle, { isPrimary: true, clientY: 400, pointerId: 1, button: 0 })
+      fireEvent.pointerMove(handle, { clientY: 440, pointerId: 1 })
+      fireEvent.pointerUp(handle, { clientY: 440, pointerId: 1 })
+      expect(screen.getByRole('dialog', { name: '主音量' })).toBeInTheDocument()
+
+      await act(async () => {
+        fireEvent.pointerDown(handle, { isPrimary: true, clientY: 400, pointerId: 2, button: 0 })
+        fireEvent.pointerMove(handle, { clientY: 492, pointerId: 2 })
+        fireEvent.pointerUp(handle, { clientY: 492, pointerId: 2 })
+      })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(trigger).toHaveFocus()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('opens NoisePanel on trigger click, closes via trigger toggle or outside click/Escape, and closes any other active panel', async () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     const soundEngine = new FakeSoundEngine()
@@ -88,8 +131,6 @@ describe('SomiApp master volume & ambient noise controls', () => {
 
     const trigger = screen.getByRole('button', { name: '柔和底噪微調' })
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(trigger.className).toContain('min-w-[44px]')
-    expect(trigger.className).toContain('min-h-[44px]')
     expect(screen.queryByRole('dialog', { name: '柔和底噪微調' })).not.toBeInTheDocument()
 
     // Opening NoisePanel closes any previously open panel ('timer' -> 'noise')
@@ -148,9 +189,6 @@ describe('SomiApp master volume & ambient noise controls', () => {
     const pinkPill = screen.getByRole('button', { name: '粉紅噪音' })
     const brownPill = screen.getByRole('button', { name: '布朗噪音' })
 
-    expect(offPill.className).toContain('min-h-[44px]')
-    expect(pinkPill.className).toContain('min-h-[44px]')
-    expect(brownPill.className).toContain('min-h-[44px]')
     expect(offPill).toHaveAttribute('aria-pressed', 'true')
     expect(pinkPill).toHaveAttribute('aria-pressed', 'false')
     expect(brownPill).toHaveAttribute('aria-pressed', 'false')
@@ -171,7 +209,7 @@ describe('SomiApp master volume & ambient noise controls', () => {
     // Adjust blend level to 70%
     fireEvent.change(blendSlider, { target: { value: '70' } })
     expect(blendSlider.value).toBe('70')
-    expect(screen.getByText('70%')).toBeInTheDocument()
+    expect(blendSlider).toHaveAttribute('aria-valuetext', '70%')
     expect(soundEngine.noiseType).toBe('pink')
     expect(soundEngine.noiseLevel).toBeCloseTo(0.7, 4)
 

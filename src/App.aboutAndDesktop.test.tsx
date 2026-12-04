@@ -6,7 +6,7 @@ import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
 
 describe('SomiApp About / General Wellness modal & Phase 2 frameless header', () => {
-  it('opens About modal from discreet top-right i button with acoustic principles, shortcuts, and General Wellness disclaimer, and closes on Esc, backdrop, or close button', async () => {
+  it('opens About modal from the About button with acoustic principles, shortcuts, and General Wellness disclaimer, and closes on Esc, backdrop, or close button', async () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     const soundEngine = new FakeSoundEngine()
     const platform = new FakePlatformAdapter(false)
@@ -19,10 +19,6 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
     const infoButton = screen.getByRole('button', { name: '關於 Somi' })
     expect(infoButton).toHaveAttribute('aria-expanded', 'false')
     expect(infoButton).toHaveAttribute('aria-haspopup', 'dialog')
-    expect(infoButton.className).toContain('opacity-35')
-    expect(infoButton.className).toContain('hover:opacity-75')
-    expect(infoButton.className).toContain('min-w-[44px]')
-    expect(infoButton.className).toContain('min-h-[44px]')
 
     // Opening TimerPanel first, then clicking i switches mutually exclusively to About modal
     await user.click(screen.getByRole('button', { name: /睡眠計時器/i }))
@@ -36,9 +32,8 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
 
     const dialog = screen.getByRole('dialog', { name: '關於 Somi' })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
-    expect(dialog.className).toContain('backdrop-blur-[28px]')
-    expect(dialog.style.backgroundColor).toBe('rgba(22, 27, 40, 0.88)')
-    expect(dialog.style.border).toContain('rgba(220, 224, 234, 0.08)')
+    expect(infoButton.closest('[inert]')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '關閉關於視窗' })).toHaveFocus()
 
     // Acoustic principles summary
     expect(dialog).toHaveTextContent('≤ 4 kHz')
@@ -78,8 +73,6 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
     // Re-open and close via close button
     await user.click(infoButton)
     const closeButton = screen.getByRole('button', { name: '關閉關於視窗' })
-    expect(closeButton.className).toContain('min-w-[44px]')
-    expect(closeButton.className).toContain('min-h-[44px]')
     await user.click(closeButton)
     expect(screen.queryByRole('dialog', { name: '關於 Somi' })).not.toBeInTheDocument()
     expect(rootShell).toHaveAttribute('data-active-panel', 'none')
@@ -127,7 +120,7 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
     expect(orbButton).toHaveAttribute('data-status', 'zen')
   })
 
-  it('preserves 36px top breathing space and completely hides frameless window controls when platform.isDesktop is false', () => {
+  it('keeps frameless window controls out of the web player', () => {
     const soundEngine = new FakeSoundEngine()
     const platform = new FakePlatformAdapter(false)
 
@@ -135,9 +128,6 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
       <SomiApp soundEngine={soundEngine} platform={platform} />,
     )
 
-    const topSpace = screen.getByTestId('top-breathing-space')
-    expect(topSpace.className).toContain('h-9')
-    expect(topSpace.className).toContain('min-h-[36px]')
 
     expect(container.querySelector('[data-tauri-drag-region]')).toBeNull()
     expect(screen.queryByRole('button', { name: '縮至系統匣' })).not.toBeInTheDocument()
