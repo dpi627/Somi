@@ -1,5 +1,7 @@
 # Somi — Design Reference (`doc/design/`)
 
+本頁保存第一版 MVP 的畫面與設計規格。新版介面見 [暗色聲景軌道](../DESIGN.md)。
+
 This directory contains the Stitch-generated visual reference assets (screenshots and raw HTML prototypes) aligned to [doc/DESIGN.md](../DESIGN.md) for **Somi Phase 1 MVP** and **Phase 2 Tauri Reserve**.
 
 ## Stitch Source Metadata
