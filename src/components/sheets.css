@@ -1,0 +1,422 @@
+/* ── Sheets: a timer strip, a noise strip and the about page, each a sheet of cream paper sliding in ── */
+
+.somi-overlay {
+  position: fixed;
+  z-index: 8;
+  inset: 0;
+  pointer-events: none;
+}
+
+.somi-overlay[data-open='false'] {
+  z-index: 4;
+}
+
+.somi-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(14 18 32 / 0.62);
+  animation: somi-fade-in 0.35s ease both;
+}
+
+.somi-overlay[data-open='true'] .somi-overlay-backdrop {
+  pointer-events: auto;
+}
+
+.somi-overlay[data-open='false'] .somi-overlay-backdrop {
+  animation: somi-fade-out 180ms ease both;
+}
+
+.somi-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  color: var(--ink);
+  background: var(--paper-fibre, none) 0 0 / 256px, var(--page);
+  border-radius: 4px 6px 5px 7px;
+  box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), var(--cast);
+}
+
+/* the shadow the sheet throws ahead of its leading edge */
+.somi-panel::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: 25%;
+  max-block-size: 5rem;
+  pointer-events: none;
+  background: linear-gradient(to top, rgb(18 10 5 / 0.32), rgb(18 10 5 / 0.12) 40%, transparent);
+}
+
+.somi-overlay[data-open='true'] .somi-panel {
+  pointer-events: auto;
+}
+
+.somi-overlay[data-placement='sheet'] .somi-panel {
+  position: absolute;
+  inset: auto max(0.5rem, calc(50% - 13.5rem)) 0;
+  max-block-size: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 0.5rem));
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  transform: translateY(var(--somi-sheet-drag, 0px));
+  transition: transform 240ms var(--sheet-ease);
+  animation: somi-sheet-open 0.55s var(--sheet-ease) both;
+}
+
+.somi-overlay[data-placement='sheet'] .somi-panel[data-dragging] {
+  animation: none;
+  transition: none;
+}
+
+.somi-overlay[data-placement='sheet'][data-open='false'] .somi-panel {
+  animation: somi-sheet-close 180ms ease-in both;
+}
+
+.somi-sheet-handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-block-size: 2.25rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.somi-sheet-handle span {
+  inline-size: 2.6rem;
+  block-size: 4px;
+  border-radius: 3px;
+  background: rgb(43 29 23 / 0.35);
+}
+
+.somi-panel-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.75rem 1.1rem 0.4rem;
+  border-block-end: 1px solid rgb(43 29 23 / 0.2);
+  margin-inline: 0.4rem;
+}
+
+.somi-overlay[data-placement='sheet'] .somi-panel-header {
+  padding-block-start: 0;
+}
+
+.somi-panel-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--ink);
+}
+
+.somi-panel-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+.somi-panel-close svg {
+  inline-size: 1.1rem;
+}
+
+.somi-panel-body {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.9rem 1.4rem 1.2rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.somi-overlay[data-placement='sheet'] .somi-panel-body {
+  padding-block-end: max(1.2rem, calc(0.8rem + env(safe-area-inset-bottom, 0px)));
+}
+
+.somi-overlay[data-placement='popover'] .somi-overlay-backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+
+.somi-overlay[data-placement='popover'] .somi-panel {
+  position: absolute;
+  inset-inline: max(0.75rem, calc(50% - 13rem));
+  inset-block-end: calc(7.5rem + env(safe-area-inset-bottom, 0px));
+  max-block-size: calc(100dvh - 9rem);
+  animation: somi-sheet-open 0.55s var(--sheet-ease) both;
+}
+
+.somi-overlay[data-placement='modal'] {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.somi-overlay[data-placement='modal'] .somi-panel {
+  inline-size: min(100%, 30rem);
+  max-block-size: min(86dvh, 44rem);
+  animation: somi-sheet-open 0.55s var(--sheet-ease) both;
+}
+
+.somi-overlay[data-placement='popover'][data-open='false'] .somi-panel,
+.somi-overlay[data-placement='modal'][data-open='false'] .somi-panel {
+  animation: somi-fade-out 180ms ease both;
+}
+
+.somi-panel :focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: 3px;
+}
+
+/* options are paper tags that press flat */
+.somi-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr));
+  gap: 0.55rem;
+}
+
+.somi-option,
+.somi-control.somi-option {
+  min-block-size: 2.9rem;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: 3px 4px 3px 5px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  background: var(--page-2);
+  box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact);
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+@media (hover: hover) {
+  .somi-option:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.somi-option:active {
+  transform: translate(1px, 2px);
+  box-shadow: var(--cut), 0 0 0 var(--edge), 1px 1px 1px rgb(18 23 53 / 0.45);
+}
+
+.somi-option[aria-pressed='true'] {
+  color: var(--core);
+  background: var(--accent-ink);
+  transform: translate(1px, 2px);
+  box-shadow: var(--cut), 0 0 0 var(--edge), 1px 1px 1px rgb(18 23 53 / 0.45);
+}
+
+.somi-panel-note {
+  margin: 0.8rem 0 0;
+  font-size: 0.85rem;
+  color: rgb(43 29 23 / 0.8);
+}
+
+.somi-panel-level {
+  margin-block-start: 1.1rem;
+}
+
+.somi-panel-level-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.625rem;
+  font-weight: 600;
+}
+
+.somi-desktop-sleep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-start: 1rem;
+  padding-block-start: 0.8rem;
+  border-block-start: 1px dashed rgb(43 29 23 / 0.3);
+}
+
+.somi-desktop-sleep p {
+  margin: 0;
+}
+
+.somi-sleep-switch {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.somi-sleep-switch > span {
+  display: block;
+  inline-size: 2.6rem;
+  block-size: 1.5rem;
+  padding: 0.2rem;
+  border-radius: 3px;
+  background: var(--page-2);
+  box-shadow: var(--cut), inset 1px 1px 2px rgb(43 29 23 / 0.3);
+}
+
+.somi-sleep-switch > span > span {
+  display: block;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  border-radius: 2px;
+  background: var(--ink);
+  transition: transform 0.2s var(--sheet-ease);
+}
+
+.somi-sleep-switch[aria-checked='true'] > span {
+  background: var(--accent-ink);
+}
+
+.somi-sleep-switch[aria-checked='true'] > span > span {
+  transform: translateX(1.1rem);
+  background: var(--core);
+}
+
+/* a paper slider: an inked rule, a round card for a thumb */
+.somi-range {
+  padding-block: 0.6rem;
+}
+
+.somi-range input {
+  inline-size: 100%;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.somi-range input:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.somi-range input::-webkit-slider-runnable-track {
+  block-size: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent-ink) var(--somi-range-fill), rgb(43 29 23 / 0.25) var(--somi-range-fill));
+}
+
+.somi-range input::-moz-range-track {
+  block-size: 6px;
+  border-radius: 3px;
+  background: rgb(43 29 23 / 0.25);
+}
+
+.somi-range input::-moz-range-progress {
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--accent-ink);
+}
+
+.somi-range input::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-block-start: -0.56rem;
+  border-radius: 50%;
+  background: var(--page-2);
+  box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact);
+}
+
+.somi-range input::-moz-range-thumb {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--page-2);
+  box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact);
+}
+
+.somi-about-content section + section {
+  margin-block-start: 1.1rem;
+}
+
+.somi-about-content h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--accent-ink);
+}
+
+.somi-about-content p {
+  margin: 0;
+  color: rgb(43 29 23 / 0.88);
+}
+
+.somi-shortcuts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.somi-shortcuts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.3rem;
+  border-block-end: 1px dotted rgb(43 29 23 / 0.25);
+}
+
+.somi-shortcuts kbd {
+  padding: 0 0.4rem;
+  border-radius: 2px;
+  background: var(--page-2);
+  box-shadow: var(--cut);
+  font-size: 0.85rem;
+}
+
+.somi-disclaimer p {
+  font-size: 0.85rem;
+}
+
+@keyframes somi-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes somi-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* slides up from below, starting turned a little, like a sheet laid on the desk */
+@keyframes somi-sheet-open {
+  from {
+    transform: translateY(105%) rotate(-4deg);
+  }
+  to {
+    transform: translateY(var(--somi-sheet-drag, 0px));
+  }
+}
+
+@keyframes somi-sheet-close {
+  from {
+    transform: translateY(var(--somi-sheet-drag, 0px));
+  }
+  to {
+    transform: translateY(105%) rotate(2deg);
+  }
+}
+
+.somi-app[data-reduced-motion='true'] ~ .somi-overlay .somi-panel,
+.somi-app[data-reduced-motion='true'] .somi-overlay .somi-panel {
+  animation-duration: 0.01s;
+}

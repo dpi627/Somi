@@ -2,15 +2,11 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { SomiApp } from './App'
+import App, { SomiApp } from './App'
 import { FakeAudioContext } from './test/fakes/fakeAudioContext'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
-
-function parseScaleFromTransform(transform: string): number {
-  const match = transform.match(/scale\(([^,)]+)/)
-  return match ? Number.parseFloat(match[1]) : 1
-}
+import { getBook, getPlatter } from './test/somiQueries'
 
 describe('SomiApp tracer bullet', () => {
   it('keeps the default sound engine connected to the player through StrictMode effect cleanup', async () => {
@@ -18,40 +14,40 @@ describe('SomiApp tracer bullet', () => {
     try {
       const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
       render(<StrictMode><SomiApp /></StrictMode>)
-      const orb = screen.getByRole('button', { name: /輕觸光球開始陪伴/ })
+      const platter = screen.getByRole('button', { name: '播放 雲海檜林 · Cloud Forest' })
 
-      await user.click(orb)
+      await user.click(platter)
 
-      expect(await screen.findByRole('button', { name: /暫停播放/ })).toBe(orb)
-      expect(orb).toHaveAttribute('data-status', 'playing')
-      expect(orb).toHaveAttribute('aria-pressed', 'true')
+      expect(await screen.findByRole('button', { name: '暫停 雲海檜林 · Cloud Forest' }, { timeout: 4000 })).toBe(platter)
+      expect(platter).toHaveAttribute('data-status', 'playing')
+      expect(platter).toHaveAttribute('aria-pressed', 'true')
     } finally {
       vi.unstubAllGlobals()
     }
   })
 
-  it('renders the nocturnal idle canvas without pure white, Somi wordmark, prompt hint, and open-eye orb', () => {
+  it('renders the bedside night world without pure white: wordmark, the open book, the record ready on the platter', () => {
     vi.setSystemTime(new Date('2026-01-01T23:00:00'))
-    const soundEngine = new FakeSoundEngine()
-    const platform = new FakePlatformAdapter(false)
-
-    const { container } = render(
-      <SomiApp soundEngine={soundEngine} platform={platform} />,
-    )
+    const { container } = render(<SomiApp soundEngine={new FakeSoundEngine()} platform={new FakePlatformAdapter(false)} />)
 
     expect(screen.getByText('Somi')).toBeInTheDocument()
-    expect(screen.getByText('輕觸光球開始陪伴')).toBeInTheDocument()
+    expect(screen.getByText('把唱片放上唱盤，輕觸唱片開始')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '雲海檜林' })).toBeInTheDocument()
+    expect(screen.getByText(/台灣黑熊/)).toBeInTheDocument()
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
-    expect(orbButton).toHaveAttribute('aria-pressed', 'false')
-    expect(orbButton).toHaveAttribute('data-status', 'idle')
-    expect(screen.getByRole('heading', { level: 1, name: '深夜微霧' })).toBeInTheDocument()
-    expect(orbButton.querySelector('[data-orbit]')).toBeInTheDocument()
+    const platter = getPlatter()
+    expect(platter).toHaveAccessibleName('播放 雲海檜林 · Cloud Forest')
+    expect(platter).toHaveAttribute('aria-pressed', 'false')
+    expect(platter).toHaveAttribute('data-status', 'idle')
 
-    const eyesSvg = orbButton.querySelector('[data-eyes]')
-    expect(eyesSvg).toHaveAttribute('data-eyes', 'open')
+    // the sleeper is half awake while nothing plays, and the bear's spread stands open
+    const book = getBook()
+    expect(book).toHaveAttribute('data-status', 'idle')
+    expect(book).toHaveAttribute('data-phase', 'standing')
+    expect(book).toHaveAttribute('data-scene', 'cloud-forest')
+    expect(book.querySelector('[data-animal="bear"]')).toBeInTheDocument()
 
-    expect(container.innerHTML.toLowerCase()).not.toContain('#ffffff')
+    expect(container.innerHTML.toLowerCase()).not.toMatch(/#fff(fff)?\b|#000(000)?\b/)
   })
 
   it.each([
@@ -69,39 +65,68 @@ describe('SomiApp tracer bullet', () => {
     expect(screen.getByText(expectedGreeting)).toBeInTheDocument()
   })
 
-  it('plays Deep Mist with 1.5s fade-in on orb click, runs 4s inhale / 6s exhale breathing cycle, and pauses with 1.5s fade-out on second click', async () => {
+  it('plays Cloud Forest with a 1.5s fade-in when the record is tapped, puts the bear to sleep, and pauses with a 1.5s fade-out on the second tap', async () => {
     vi.setSystemTime(new Date('2026-01-01T23:00:00'))
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     const soundEngine = new FakeSoundEngine()
-    const platform = new FakePlatformAdapter(false)
 
-    render(<SomiApp soundEngine={soundEngine} platform={platform} />)
+    render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
-    await user.click(orbButton)
+    const platter = getPlatter()
+    await user.click(platter)
 
-    expect(soundEngine.playCalls).toEqual([{ trackId: 'deep-mist', fadeInSec: 1.5 }])
-    expect(orbButton).toHaveAttribute('aria-pressed', 'true')
-    expect(orbButton).toHaveAttribute('data-status', 'playing')
-    expect(orbButton.querySelector('[data-eyes]')).toHaveAttribute('data-eyes', 'closed')
+    expect(soundEngine.playCalls).toEqual([{ trackId: 'cloud-forest', fadeInSec: 1.5 }])
+    expect(platter).toHaveAttribute('aria-pressed', 'true')
+    expect(platter).toHaveAccessibleName('暫停 雲海檜林 · Cloud Forest')
+    expect(getBook()).toHaveAttribute('data-status', 'playing')
+    expect(screen.getByText('正在陪伴中 · 輕觸唱片暫停')).toBeInTheDocument()
+    // the tonearm swings onto the record and paper sounds mark the gesture
+    expect(document.querySelector<SVGGElement>('.bt-arm-swing')?.style.getPropertyValue('--arm')).toBe('35deg')
+    expect(soundEngine.sfxCalls).toContain('arm')
 
-    const orbCore = screen.getByTestId('orb-core')
-    act(() => {
-      vi.advanceTimersByTime(4000)
-    })
-    expect(parseScaleFromTransform(orbCore.style.transform)).toBeCloseTo(1.07, 2)
-
-    act(() => {
-      vi.advanceTimersByTime(6000)
-    })
-    expect(parseScaleFromTransform(orbCore.style.transform)).toBeCloseTo(1, 2)
-
-    await user.click(orbButton)
+    await user.click(platter)
 
     expect(soundEngine.pauseCalls).toEqual([{ fadeOutSec: 1.5 }])
-    expect(orbButton).toHaveAttribute('aria-pressed', 'false')
-    expect(orbButton).toHaveAttribute('data-status', 'idle')
-    expect(orbButton.querySelector('[data-eyes]')).toHaveAttribute('data-eyes', 'open')
-    expect(screen.getByText('輕觸光球開始陪伴')).toBeInTheDocument()
+    expect(platter).toHaveAttribute('aria-pressed', 'false')
+    expect(getBook()).toHaveAttribute('data-status', 'idle')
+    expect(document.querySelector<SVGGElement>('.bt-arm-swing')?.style.getPropertyValue('--arm')).toBe('0deg')
+    expect(screen.getByText('把唱片放上唱盤，輕觸唱片開始')).toBeInTheDocument()
+  })
+
+  it('tells the engine how long the sleep arc should run: to the start of the final fade, or open-ended without a timer', async () => {
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    const soundEngine = new FakeSoundEngine()
+    render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
+
+    await user.click(getPlatter())
+    expect(soundEngine.arcLengthCalls.at(-1)).toBe(30 * 60 - 60)
+
+    await user.click(screen.getByRole('button', { name: /睡眠計時器/ }))
+    await user.click(screen.getByRole('button', { name: '無限' }))
+    expect(soundEngine.arcLengthCalls.at(-1)).toBeNull()
+  })
+
+  it('opens on the closed book: tapping the cover unlocks audio with a paper sound and opens the spread', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    try {
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+      render(<App />)
+
+      const cover = screen.getByRole('button', { name: '翻開 Somi 紙雕夜' })
+      expect(getBook()).toHaveAttribute('data-phase', 'closed')
+      expect(document.querySelector('.somi-room')).toHaveAttribute('inert')
+
+      await user.click(cover)
+      expect(getBook()).toHaveAttribute('data-phase', 'standing')
+
+      act(() => {
+        vi.advanceTimersByTime(1200)
+      })
+      expect(screen.queryByRole('button', { name: '翻開 Somi 紙雕夜' })).not.toBeInTheDocument()
+      expect(document.querySelector('.somi-room')).not.toHaveAttribute('inert')
+      expect(getPlatter()).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

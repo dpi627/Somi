@@ -1,0 +1,558 @@
+/* ── The pop-up book: a standing back page, a lower page, and cards that rise on hinges far to near ── */
+
+.pc-book {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  inline-size: var(--book-w);
+  aspect-ratio: 360 / 320;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pc-book-art {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 10px 14px rgb(18 23 53 / 0.55));
+}
+
+.pc-book-sheet,
+.pc-book-overlay,
+.pc-layer svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+.pc-book-overlay {
+  pointer-events: none;
+}
+
+.pc-stage {
+  position: absolute;
+  inset: 0;
+  perspective: 900px;
+  perspective-origin: 50% 12%;
+}
+
+.pc-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% var(--hinge);
+  backface-visibility: hidden;
+  will-change: transform;
+}
+
+.pc-fibre {
+  position: absolute;
+  inset: 0 0 1.5%;
+  pointer-events: none;
+  background: var(--paper-fibre, none) 0 0 / 256px;
+  border-radius: 3px;
+  opacity: 0.9;
+}
+
+/* closed book: every card lies flat on its page */
+.pc-book[data-phase='closed'] .pc-layer {
+  transform: rotateX(-88deg);
+}
+
+/* the spread rises, far cards first (papercraft motion: hinge only, 12 % overshoot, a short quiver) */
+.pc-book[data-phase='standing'] .pc-layer {
+  animation: pc-rise 1s var(--paper-up) both;
+  animation-delay: calc(0.12s + var(--i) * 0.07s);
+}
+
+/* changing record: the spread folds flat, near cards first, before the next one rises */
+.pc-book[data-phase='folding'] .pc-layer {
+  animation: pc-fold 0.56s var(--paper-down) both;
+  animation-delay: calc((6 - var(--i)) * 0.015s);
+}
+
+.pc-book[data-phase='standing'] .pc-sky {
+  animation: pc-fade-in 0.8s ease both;
+}
+
+@keyframes pc-rise {
+  from {
+    transform: rotateX(-88deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes pc-fold {
+  from {
+    transform: none;
+  }
+  to {
+    transform: rotateX(-88deg);
+  }
+}
+
+@keyframes pc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* the nearest blurred card sways a hair in the night air */
+.pc-layer[data-sway] svg {
+  transform-origin: 50% var(--hinge);
+  animation: pc-sway 8s ease-in-out infinite;
+}
+
+@keyframes pc-sway {
+  0%,
+  100% {
+    transform: rotate(-0.6deg);
+  }
+  50% {
+    transform: rotate(0.6deg);
+  }
+}
+
+/* ── The sleepers ── */
+
+.pc-breath {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: pc-breathe-idle 7s ease-in-out infinite;
+}
+
+/* 4 s in, 6 s out: the same BREATH the nature beds swell with */
+.pc-book:is([data-status='playing'], [data-status='zen']) .pc-breath {
+  animation: pc-breathe 10s infinite;
+}
+
+.pc-book[data-status='completed'] .pc-breath {
+  animation: pc-breathe 14s infinite;
+}
+
+@keyframes pc-breathe-idle {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.008, 1.016);
+  }
+}
+
+@keyframes pc-breathe {
+  0% {
+    transform: scale(1, 1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  40% {
+    transform: scale(1.018, 1.036);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+.pc-eyes-closed {
+  display: none;
+}
+
+.pc-eyes-open {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pc-blink 7s infinite;
+}
+
+.pc-book:is([data-status='playing'], [data-status='zen'], [data-status='completed']) .pc-eyes-open {
+  display: none;
+}
+
+.pc-book:is([data-status='playing'], [data-status='zen'], [data-status='completed']) .pc-eyes-closed {
+  display: inline;
+}
+
+@keyframes pc-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+
+/* sleeping marks drift up only while the music plays */
+.pc-zzz text {
+  opacity: 0;
+  transform-box: fill-box;
+}
+
+.pc-book:is([data-status='playing'], [data-status='zen']) .pc-zzz text {
+  animation: pc-zzz 6s ease-out infinite;
+}
+
+@keyframes pc-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -12px);
+  }
+}
+
+/* ── Life: at most a score of small things moving, all transform and opacity ── */
+
+.pc-twinkle {
+  animation: pc-twinkle 6s ease-in-out infinite;
+}
+
+@keyframes pc-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.pc-firefly {
+  animation-name: pc-drift, pc-glow;
+  animation-timing-function: ease-in-out, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: alternate, normal;
+}
+
+@keyframes pc-drift {
+  to {
+    transform: translate(var(--fx, 10px), var(--fy, -8px));
+  }
+}
+
+@keyframes pc-glow {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+.pc-fall {
+  animation: pc-fall 12s linear infinite;
+}
+
+@keyframes pc-fall {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-34px, 96px) rotate(200deg);
+  }
+}
+
+.pc-rain rect {
+  animation: pc-rain 1.8s linear infinite;
+}
+
+@keyframes pc-rain {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(-14px, 330px);
+  }
+}
+
+.pc-drip {
+  animation: pc-drip 4.2s ease-in infinite;
+  transform-box: fill-box;
+}
+
+@keyframes pc-drip {
+  0%,
+  55% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  65% {
+    opacity: 0.7;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(210px) scale(1);
+  }
+}
+
+.pc-ring {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pc-ring 3.4s ease-out infinite;
+}
+
+@keyframes pc-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+.pc-lantern-rise {
+  animation: pc-lantern 48s linear infinite;
+}
+
+.pc-lantern-goodnight {
+  animation: pc-lantern 20s ease-out 1 both;
+}
+
+.pc-lantern-float {
+  transform-box: fill-box;
+  animation: pc-sway 5s ease-in-out infinite;
+}
+
+@keyframes pc-lantern {
+  0% {
+    opacity: 0;
+    transform: translate(0, 40px);
+  }
+  10% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -150px);
+  }
+}
+
+/* ── Reduced motion: cards stand, nothing drifts; state still reads through the eyes, the arm and the label ── */
+
+.somi-app[data-reduced-motion='true'] .pc-layer,
+.somi-app[data-reduced-motion='true'] .pc-layer svg,
+.somi-app[data-reduced-motion='true'] .pc-sky,
+.somi-app[data-reduced-motion='true'] .pc-eyes-open,
+.somi-app[data-reduced-motion='true'] .pc-fall,
+.somi-app[data-reduced-motion='true'] .pc-rain rect,
+.somi-app[data-reduced-motion='true'] .pc-drip,
+.somi-app[data-reduced-motion='true'] .pc-ring,
+.somi-app[data-reduced-motion='true'] .pc-firefly,
+.somi-app[data-reduced-motion='true'] .pc-lantern-rise,
+.somi-app[data-reduced-motion='true'] .pc-lantern-float {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* The breath is the guide, so it never stops: without motion it becomes a slow fade on the same 4 s in, 6 s out */
+.somi-app[data-reduced-motion='true'] .pc-breath {
+  animation: none;
+  transform: none;
+}
+
+.somi-app[data-reduced-motion='true'] .pc-book:is([data-status='playing'], [data-status='zen']) .pc-breath {
+  animation: pc-breathe-fade 10s infinite;
+}
+
+@keyframes pc-breathe-fade {
+  0% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  40% {
+    opacity: 0.85;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.somi-app[data-reduced-motion='true'] .pc-rain,
+.somi-app[data-reduced-motion='true'] .pc-drip,
+.somi-app[data-reduced-motion='true'] .pc-fall {
+  display: none;
+}
+
+.somi-app[data-reduced-motion='true'] .pc-book:is([data-status='playing'], [data-status='zen']) .pc-zzz text {
+  animation: none;
+  opacity: 0.6;
+}
+
+/* ── The cover: a dark room, a lamp clicking on, the closed book ── */
+
+.somi-cover {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1.5rem;
+  padding: env(safe-area-inset-top, 0px) 1.5rem env(safe-area-inset-bottom, 0px);
+  background: #0e1220;
+  perspective: 1400px;
+  transition: opacity 0.5s ease 0.6s, visibility 0s linear 1.1s;
+}
+
+.somi-cover[data-state='opening'] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.somi-cover-lamp {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 46%, rgb(242 181 94 / 0.22), transparent 70%),
+    radial-gradient(ellipse 100% 60% at 50% 100%, rgb(62 75 92 / 0.65), transparent 70%);
+  /* a lamp catching: dark, a flicker, then on */
+  animation: somi-lamp-on 1.4s steps(1, end) 0.3s both, pc-fade-in 1.2s ease 0.3s both;
+}
+
+@keyframes somi-lamp-on {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.6;
+  }
+  26% {
+    opacity: 0.1;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.somi-cover-book {
+  position: relative;
+  inline-size: min(62vw, 15.5rem);
+  aspect-ratio: 240 / 320;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  animation: somi-cover-arrive 1s var(--paper-up) 0.5s both;
+}
+
+@keyframes somi-cover-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px) rotateX(18deg);
+  }
+}
+
+.somi-cover-board {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 4px 8px 8px 4px;
+  overflow: hidden;
+  transform-origin: 0 50%;
+  box-shadow: 1px 2px 0 #1a2238, 3px 4px 0 var(--page-2), 4px 5px 0 #1a2238, 0 18px 28px rgb(8 10 20 / 0.7);
+  transition: transform 1s cubic-bezier(0.55, 0, 0.3, 1);
+}
+
+.somi-cover .pc-eyes-open {
+  display: none;
+}
+
+.somi-cover .pc-eyes-closed {
+  display: inline;
+}
+
+.somi-cover-board svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.somi-cover-board::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--paper-fibre, none) 0 0 / 256px;
+  opacity: 0.8;
+}
+
+.somi-cover-book:hover .somi-cover-board {
+  transform: translateY(-2px);
+}
+
+.somi-cover[data-state='opening'] .somi-cover-board {
+  transform: rotateY(-160deg);
+}
+
+.somi-cover-title {
+  position: absolute;
+  inset-block-start: 36%;
+  inset-inline: 0;
+  font-size: clamp(2.2rem, 11vw, 3rem);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--page);
+  text-align: center;
+}
+
+.somi-cover-subtitle {
+  position: absolute;
+  inset-block-start: calc(36% + clamp(2.8rem, 13vw, 3.7rem));
+  inset-inline: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.4em;
+  color: var(--text-soft);
+  text-align: center;
+}
+
+.somi-cover-hint {
+  position: relative;
+  margin: 0;
+  font-size: 0.9rem;
+  letter-spacing: 0.18em;
+  color: var(--text-soft);
+  animation: pc-fade-in 1.2s ease 1.4s both, pc-twinkle 5s ease-in-out 2.6s infinite;
+}
+
+.somi-app[data-reduced-motion='true'] :is(.somi-cover-lamp, .somi-cover-book, .somi-cover-hint) {
+  animation: none;
+}
+
+.somi-app[data-reduced-motion='true'] .somi-cover-board {
+  transition: none;
+}
+
+.somi-app[data-reduced-motion='true'] .somi-cover {
+  transition: opacity 0.3s ease;
+}

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
+import { getPlatter } from './test/somiQueries'
 
 interface MockMediaMetadataInit {
   title?: string
@@ -138,8 +139,8 @@ describe('SomiApp Media Session & keep-alive integration', () => {
 
     expect(mediaSessionMock.playbackState).toBe('paused')
     expect(mediaSessionMock.metadata).toEqual({
-      title: 'Somi — 深夜微霧',
-      artist: 'Deep Mist',
+      title: 'Somi — 雲海檜林',
+      artist: '台灣黑熊 · Cloud Forest',
       album: 'Somi 夜間助眠陪伴',
       artwork: [
         { src: './icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -148,22 +149,22 @@ describe('SomiApp Media Session & keep-alive integration', () => {
     })
     expect(audioInstances).toHaveLength(0)
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
-    await user.click(orbButton)
+    const platter = getPlatter()
+    await user.click(platter)
 
     expect(mediaSessionMock.playbackState).toBe('playing')
     expect(audioSessionMock.type).toBe('playback')
     expect(audioInstances).toHaveLength(1)
     expect(audioInstances[0].play).toHaveBeenCalledTimes(1)
 
-    await user.click(screen.getByRole('button', { name: /緩慢潮汐.*Slow Tide/i }))
+    await user.click(screen.getByRole('button', { name: '月光潮汐 · Moon Tide' }))
 
     expect(mediaSessionMock.playbackState).toBe('playing')
-    expect(mediaSessionMock.metadata?.title).toBe('Somi — 緩慢潮汐')
-    expect(mediaSessionMock.metadata?.artist).toBe('Slow Tide')
+    expect(mediaSessionMock.metadata?.title).toBe('Somi — 月光潮汐')
+    expect(mediaSessionMock.metadata?.artist).toBe('台灣白海豚 · Moon Tide')
     expect(audioInstances[0].play).toHaveBeenCalledTimes(1)
 
-    await user.click(orbButton)
+    await user.click(platter)
 
     expect(mediaSessionMock.playbackState).toBe('paused')
     expect(audioInstances[0].pause).toHaveBeenCalledTimes(1)
@@ -185,50 +186,50 @@ describe('SomiApp Media Session & keep-alive integration', () => {
     )
 
     const rootShell = container.firstElementChild as HTMLElement
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
+    const platter = getPlatter()
 
     act(() => {
       handlers.get('play')?.({ action: 'play' })
     })
 
-    expect(soundEngine.playCalls).toEqual([{ trackId: 'deep-mist', fadeInSec: 1.5 }])
-    expect(orbButton).toHaveAttribute('data-status', 'playing')
+    expect(soundEngine.playCalls).toEqual([{ trackId: 'cloud-forest', fadeInSec: 1.5 }])
+    expect(platter).toHaveAttribute('data-status', 'playing')
     expect(mediaSessionMock.playbackState).toBe('playing')
     expect(audioInstances[0].play).toHaveBeenCalledTimes(1)
 
     act(() => {
       handlers.get('nexttrack')?.({ action: 'nexttrack' })
     })
-    expect(soundEngine.switchTrackCalls).toEqual([{ trackId: 'slow-tide', crossfadeSec: 1.5 }])
-    expect(rootShell).toHaveAttribute('data-theme-track', 'slow-tide')
-    expect(mediaSessionMock.metadata?.title).toBe('Somi — 緩慢潮汐')
+    expect(soundEngine.switchTrackCalls).toEqual([{ trackId: 'firefly-creek', crossfadeSec: 1.5 }])
+    expect(rootShell).toHaveAttribute('data-theme-track', 'firefly-creek')
+    expect(mediaSessionMock.metadata?.title).toBe('Somi — 螢火溪澗')
 
     act(() => {
       handlers.get('nexttrack')?.({ action: 'nexttrack' })
     })
     expect(soundEngine.switchTrackCalls).toEqual([
-      { trackId: 'slow-tide', crossfadeSec: 1.5 },
-      { trackId: 'quiet-rain', crossfadeSec: 1.5 },
+      { trackId: 'firefly-creek', crossfadeSec: 1.5 },
+      { trackId: 'moon-tide', crossfadeSec: 1.5 },
     ])
-    expect(rootShell).toHaveAttribute('data-theme-track', 'quiet-rain')
-    expect(mediaSessionMock.metadata?.title).toBe('Somi — 窗邊微雨')
+    expect(rootShell).toHaveAttribute('data-theme-track', 'moon-tide')
+    expect(mediaSessionMock.metadata?.title).toBe('Somi — 月光潮汐')
 
     act(() => {
       handlers.get('previoustrack')?.({ action: 'previoustrack' })
     })
     expect(soundEngine.switchTrackCalls).toEqual([
-      { trackId: 'slow-tide', crossfadeSec: 1.5 },
-      { trackId: 'quiet-rain', crossfadeSec: 1.5 },
-      { trackId: 'slow-tide', crossfadeSec: 1.5 },
+      { trackId: 'firefly-creek', crossfadeSec: 1.5 },
+      { trackId: 'moon-tide', crossfadeSec: 1.5 },
+      { trackId: 'firefly-creek', crossfadeSec: 1.5 },
     ])
-    expect(rootShell).toHaveAttribute('data-theme-track', 'slow-tide')
-    expect(mediaSessionMock.metadata?.title).toBe('Somi — 緩慢潮汐')
+    expect(rootShell).toHaveAttribute('data-theme-track', 'firefly-creek')
+    expect(mediaSessionMock.metadata?.title).toBe('Somi — 螢火溪澗')
 
     act(() => {
       handlers.get('pause')?.({ action: 'pause' })
     })
     expect(soundEngine.pauseCalls).toEqual([{ fadeOutSec: 1.5 }])
-    expect(orbButton).toHaveAttribute('data-status', 'idle')
+    expect(platter).toHaveAttribute('data-status', 'idle')
     expect(mediaSessionMock.playbackState).toBe('paused')
     expect(audioInstances[0].pause).toHaveBeenCalledTimes(1)
   })
@@ -248,17 +249,17 @@ describe('SomiApp Media Session & keep-alive integration', () => {
     )
 
     const rootShell = container.firstElementChild as HTMLElement
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
+    const platter = getPlatter()
 
-    await user.click(orbButton)
-    expect(orbButton).toHaveAttribute('data-status', 'playing')
+    await user.click(platter)
+    expect(platter).toHaveAttribute('data-status', 'playing')
 
-    await user.click(screen.getByRole('button', { name: /緩慢潮汐.*Slow Tide/i }))
-    expect(rootShell).toHaveAttribute('data-theme-track', 'slow-tide')
-    expect(soundEngine.switchTrackCalls).toEqual([{ trackId: 'slow-tide', crossfadeSec: 1.5 }])
+    await user.click(screen.getByRole('button', { name: '月光潮汐 · Moon Tide' }))
+    expect(rootShell).toHaveAttribute('data-theme-track', 'moon-tide')
+    expect(soundEngine.switchTrackCalls).toEqual([{ trackId: 'moon-tide', crossfadeSec: 1.5 }])
 
-    await user.click(orbButton)
-    expect(orbButton).toHaveAttribute('data-status', 'idle')
+    await user.click(platter)
+    expect(platter).toHaveAttribute('data-status', 'idle')
     expect(soundEngine.pauseCalls).toEqual([{ fadeOutSec: 1.5 }])
 
     expect(() => unmount()).not.toThrow()
@@ -286,7 +287,7 @@ describe('SomiApp Media Session & keep-alive integration', () => {
     // Select 15-minute timer, start playback, advance into final 60s window
     await user.click(screen.getByRole('button', { name: /睡眠計時器/i }))
     await user.click(screen.getByRole('button', { name: '15 分' }))
-    await user.click(screen.getByRole('button', { name: /輕觸光球開始陪伴/i }))
+    await user.click(getPlatter())
 
     expect(mediaSessionMock.playbackState).toBe('playing')
     expect(audioInstances[0].play).toHaveBeenCalledTimes(1)

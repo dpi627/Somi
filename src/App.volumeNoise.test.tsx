@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
+import { getPlatter } from './test/somiQueries'
 
 describe('SomiApp master volume & ambient noise controls', () => {
   it('renders a mute toggle and master volume slider that updates SoundEngine without pure white', () => {
@@ -67,51 +68,36 @@ describe('SomiApp master volume & ambient noise controls', () => {
     expect(soundEngine.mutedHistory).toEqual([true, false, true, false])
   })
 
-  it('opens the mobile volume from the dock, contains focus, and restores it after dismissing', async () => {
-    vi.stubGlobal('innerWidth', 390)
-    try {
-      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
-      const soundEngine = new FakeSoundEngine()
-      render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
+  it('turns the volume knob on the turntable by dragging up or right, with the cap following the value', () => {
+    const soundEngine = new FakeSoundEngine()
+    render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
 
-      const trigger = screen.getByRole('button', { name: /音量.*65%/ })
-      expect(screen.queryByRole('slider', { name: '主音量' })).not.toBeInTheDocument()
-      await user.click(trigger)
-      const panel = screen.getByRole('dialog', { name: '主音量' })
-      const close = within(panel).getByRole('button', { name: '關閉面板' })
-      const slider = within(panel).getByRole('slider', { name: '主音量' })
-      expect(panel).toHaveAttribute('aria-modal', 'true')
-      expect(close).toHaveFocus()
-      expect(trigger.closest('[inert]')).toBeInTheDocument()
-      await user.tab({ shift: true })
-      expect(slider).toHaveFocus()
-      await user.tab()
-      expect(close).toHaveFocus()
+    const knob = document.querySelector<HTMLElement>('.bt-knob')!
+    const cap = () => knob.querySelector<SVGGElement>('.bt-knob-cap')!.style.transform
+    expect(cap()).toBe('rotate(40.5deg)') // 65% of a 270° sweep starting at -135°
 
-      fireEvent.change(slider, { target: { value: '42' } })
-      expect(soundEngine.masterVolume).toBe(0.42)
-      await user.keyboard('{Escape}')
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(trigger).toHaveFocus()
-      expect(trigger).toHaveTextContent('42%')
+    // dragging 32px up is a fifth of the knob's 160px travel: +20%
+    fireEvent.pointerDown(knob, { isPrimary: true, clientX: 50, clientY: 300, pointerId: 1, button: 0 })
+    expect(knob).toHaveAttribute('data-turning', 'true')
+    fireEvent.pointerMove(knob, { clientX: 50, clientY: 268, pointerId: 1 })
+    expect(soundEngine.masterVolume).toBeCloseTo(0.85, 4)
+    // past the end stop it stays at 100%
+    fireEvent.pointerMove(knob, { clientX: 150, clientY: 200, pointerId: 1 })
+    expect(soundEngine.masterVolume).toBe(1)
+    fireEvent.pointerUp(knob, { clientX: 150, clientY: 200, pointerId: 1 })
+    expect(knob).not.toHaveAttribute('data-turning')
+    expect(cap()).toBe('rotate(135deg)')
+    expect(screen.getByRole('slider', { name: '主音量' })).toHaveValue('100')
 
-      await user.click(trigger)
-      const handle = screen.getByRole('dialog', { name: '主音量' }).querySelector('[data-sheet-handle]')!
-      fireEvent.pointerDown(handle, { isPrimary: true, clientY: 400, pointerId: 1, button: 0 })
-      fireEvent.pointerMove(handle, { clientY: 440, pointerId: 1 })
-      fireEvent.pointerUp(handle, { clientY: 440, pointerId: 1 })
-      expect(screen.getByRole('dialog', { name: '主音量' })).toBeInTheDocument()
+    // a new drag starts from where the knob was left; down and left turn it down
+    fireEvent.pointerDown(knob, { isPrimary: true, clientX: 50, clientY: 300, pointerId: 2, button: 0 })
+    fireEvent.pointerMove(knob, { clientX: 2, clientY: 340, pointerId: 2 })
+    fireEvent.pointerUp(knob, { clientX: 2, clientY: 340, pointerId: 2 })
+    expect(soundEngine.masterVolume).toBeCloseTo(0.45, 4)
 
-      await act(async () => {
-        fireEvent.pointerDown(handle, { isPrimary: true, clientY: 400, pointerId: 2, button: 0 })
-        fireEvent.pointerMove(handle, { clientY: 492, pointerId: 2 })
-        fireEvent.pointerUp(handle, { clientY: 492, pointerId: 2 })
-      })
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(trigger).toHaveFocus()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+    // moves of a pointer that never pressed the knob are ignored
+    fireEvent.pointerMove(knob, { clientX: 400, clientY: 0, pointerId: 3 })
+    expect(soundEngine.masterVolume).toBeCloseTo(0.45, 4)
   })
 
   it('opens NoisePanel on trigger click, closes via trigger toggle or outside click/Escape, and closes any other active panel', async () => {
@@ -242,8 +228,8 @@ describe('SomiApp master volume & ambient noise controls', () => {
 
     render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
 
-    await user.click(screen.getByRole('button', { name: /輕觸光球開始陪伴/i }))
-    expect(soundEngine.playCalls).toEqual([{ trackId: 'deep-mist', fadeInSec: 1.5 }])
+    await user.click(getPlatter())
+    expect(soundEngine.playCalls).toEqual([{ trackId: 'cloud-forest', fadeInSec: 1.5 }])
 
     await user.click(screen.getByRole('button', { name: '柔和底噪微調' }))
     await user.click(screen.getByRole('button', { name: '粉紅噪音' }))

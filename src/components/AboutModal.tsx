@@ -20,6 +20,9 @@ export function AboutModal({ open, onClose, placement }: AboutModalProps) {
     >
       <div className="somi-about-content">
         <section>
+          <p>{ABOUT_COPY.intro}</p>
+        </section>
+        <section>
           <h3>{ABOUT_COPY.acousticHeading}</h3>
           <p>{ABOUT_COPY.summary}</p>
         </section>

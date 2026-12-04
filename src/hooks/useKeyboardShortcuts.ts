@@ -19,12 +19,13 @@ function isRangeInput(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && target.type === 'range'
 }
 
-function isOrbButton(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[data-orb-button="true"]') !== null
+/** The record on the platter: Space there toggles playback once, through the global shortcut. */
+function isPlatterButton(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-platter-button="true"]') !== null
 }
 
-function isNonOrbInteractiveControl(target: EventTarget | null): boolean {
-  if (!(target instanceof Element) || isOrbButton(target)) return false
+function isOtherInteractiveControl(target: EventTarget | null): boolean {
+  if (!(target instanceof Element) || isPlatterButton(target)) return false
   return target.closest('button, [role="button"], [role="switch"], a[href]') !== null
 }
 
@@ -55,7 +56,7 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
 
       if (isSpaceKey(event)) {
         if (event.repeat) return
-        if (isNonOrbInteractiveControl(event.target)) return
+        if (isOtherInteractiveControl(event.target)) return
         event.preventDefault()
         current.onTogglePlayback()
         return
@@ -97,7 +98,7 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
     }
 
     const handleKeyUp = (event: KeyboardEvent) => {
-      if (isSpaceKey(event) && isOrbButton(event.target)) {
+      if (isSpaceKey(event) && isPlatterButton(event.target)) {
         event.preventDefault()
       }
     }

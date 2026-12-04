@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
+import { getBook, getPlatter } from './test/somiQueries'
 
 describe('SomiApp sleep timer', () => {
   it('displays default 30:00 tabular trigger button, opens timer panel with preset options, updates selection to 15 分 and 無限, and closes cleanly', async () => {
@@ -69,7 +70,7 @@ describe('SomiApp sleep timer', () => {
     expect(trigger).toHaveTextContent('15:00')
 
     // Start playing
-    await user.click(screen.getByRole('button', { name: /輕觸光球開始陪伴/i }))
+    await user.click(getPlatter())
 
     act(() => {
       vi.advanceTimersByTime(5_000)
@@ -111,7 +112,7 @@ describe('SomiApp sleep timer', () => {
     await user.click(screen.getByRole('button', { name: '15 分' }))
     await user.click(screen.getByTestId('overlay-backdrop'))
 
-    await user.click(screen.getByRole('button', { name: /輕觸光球開始陪伴/i }))
+    await user.click(getPlatter())
 
     act(() => {
       vi.advanceTimersByTime((14 * 60 + 20) * 1000)
@@ -140,8 +141,8 @@ describe('SomiApp sleep timer', () => {
     await user.click(screen.getByRole('button', { name: '15 分' }))
     await user.click(screen.getByTestId('overlay-backdrop'))
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
-    await user.click(orbButton)
+    const platter = getPlatter()
+    await user.click(platter)
 
     act(() => {
       vi.advanceTimersByTime((14 * 60 + 20) * 1000)
@@ -158,8 +159,8 @@ describe('SomiApp sleep timer', () => {
     act(() => {
       vi.advanceTimersByTime(120_000)
     })
-    expect(orbButton).toHaveAttribute('aria-pressed', 'true')
-    expect(orbButton).toHaveAttribute('data-status', 'zen')
+    expect(platter).toHaveAttribute('aria-pressed', 'true')
+    expect(platter).toHaveAttribute('data-status', 'zen')
     expect(soundEngine.isPlaying).toBe(true)
     expect(soundEngine.pauseCalls).toEqual([])
     expect(platform.systemSleepCalls).toBe(0)
@@ -177,8 +178,8 @@ describe('SomiApp sleep timer', () => {
     await user.click(screen.getByRole('button', { name: '15 分' }))
     await user.click(screen.getByTestId('overlay-backdrop'))
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
-    await user.click(orbButton)
+    const platter = getPlatter()
+    await user.click(platter)
 
     act(() => {
       vi.advanceTimersByTime((14 * 60 + 30) * 1000)
@@ -186,10 +187,10 @@ describe('SomiApp sleep timer', () => {
     expect(trigger).toHaveTextContent('00:30')
     expect(soundEngine.sleepFadeCalls).toEqual([60])
 
-    await user.click(orbButton)
+    await user.click(platter)
     expect(soundEngine.cancelSleepFadeCount).toBe(1)
     expect(soundEngine.pauseCalls).toEqual([{ fadeOutSec: 1.5 }])
-    expect(orbButton).toHaveAttribute('data-status', 'idle')
+    expect(platter).toHaveAttribute('data-status', 'idle')
     expect(platform.systemSleepCalls).toBe(0)
 
     act(() => {
@@ -198,11 +199,11 @@ describe('SomiApp sleep timer', () => {
     expect(trigger).toHaveTextContent('00:30')
 
     // Resuming from 00:30 schedules fade for remaining 30s
-    await user.click(orbButton)
+    await user.click(platter)
     expect(soundEngine.sleepFadeCalls).toEqual([60, 30])
   }, 15_000)
 
-  it('transitions to completed with goodnight copy when countdown hits zero, resets duration, and restarts playback on single orb click', async () => {
+  it('transitions to completed with goodnight copy when countdown hits zero, resets duration, and restarts playback on a single tap of the record', async () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     const soundEngine = new FakeSoundEngine()
     const platform = new FakePlatformAdapter(false)
@@ -214,8 +215,8 @@ describe('SomiApp sleep timer', () => {
     await user.click(screen.getByRole('button', { name: '15 分' }))
     await user.click(screen.getByTestId('overlay-backdrop'))
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
-    await user.click(orbButton)
+    const platter = getPlatter()
+    await user.click(platter)
 
     act(() => {
       vi.advanceTimersByTime(15 * 60 * 1000)
@@ -225,22 +226,24 @@ describe('SomiApp sleep timer', () => {
     expect(soundEngine.cancelSleepFadeCount).toBe(0)
     expect(soundEngine.pauseCalls).toHaveLength(1)
 
-    expect(orbButton).toHaveAttribute('data-status', 'completed')
-    expect(orbButton).toHaveAttribute('aria-pressed', 'false')
-    expect(Number.parseFloat(screen.getByTestId('orb-outer').style.opacity)).toBeCloseTo(0.35, 2)
-    expect(Number.parseFloat(screen.getByTestId('orb-core').style.opacity)).toBeCloseTo(0.35, 2)
+    expect(platter).toHaveAttribute('data-status', 'completed')
+    expect(platter).toHaveAttribute('aria-pressed', 'false')
+    // the sleeper is tucked in and a sky lantern rises over the spread; the coil has burnt out
+    expect(getBook()).toHaveAttribute('data-status', 'completed')
+    expect(getBook().querySelector('.pc-lantern-goodnight')).toBeInTheDocument()
+    expect(document.querySelector('.bt-ember-glow')).not.toBeInTheDocument()
     expect(screen.getByText('晚安，夜深了')).toBeInTheDocument()
-    expect(screen.getByText('願這段靜謐陪伴你安穩入眠 · 輕觸光球可再次開始')).toBeInTheDocument()
+    expect(screen.getByText('願這段靜謐陪伴你安穩入眠 · 輕觸唱片可再次開始')).toBeInTheDocument()
     expect(trigger).toHaveTextContent('15:00')
 
-    await user.click(orbButton)
+    await user.click(platter)
 
     expect(soundEngine.playCalls).toEqual([
-      { trackId: 'deep-mist', fadeInSec: 1.5 },
-      { trackId: 'deep-mist', fadeInSec: 1.5 },
+      { trackId: 'cloud-forest', fadeInSec: 1.5 },
+      { trackId: 'cloud-forest', fadeInSec: 1.5 },
     ])
-    expect(orbButton).toHaveAttribute('data-status', 'playing')
-    expect(orbButton).toHaveAttribute('aria-pressed', 'true')
+    expect(platter).toHaveAttribute('data-status', 'playing')
+    expect(platter).toHaveAttribute('aria-pressed', 'true')
 
     act(() => {
       vi.advanceTimersByTime(5_000)
@@ -285,8 +288,8 @@ describe('SomiApp sleep timer', () => {
 
     await user.click(screen.getByTestId('overlay-backdrop'))
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
-    await user.click(orbButton)
+    const platter = getPlatter()
+    await user.click(platter)
 
     // Natural countdown completion triggers requestSystemSleep once and resets switch
     act(() => {
@@ -304,7 +307,7 @@ describe('SomiApp sleep timer', () => {
     await user.click(screen.getByTestId('overlay-backdrop'))
 
     // Running a second timer after restart does not sleep again unless re-armed
-    await user.click(orbButton)
+    await user.click(platter)
     act(() => {
       vi.advanceTimersByTime(15 * 60 * 1000)
     })
@@ -324,19 +327,19 @@ describe('SomiApp sleep timer', () => {
     await user.click(screen.getByRole('switch', { name: '倒數結束後讓電腦進入休眠' }))
     await user.click(screen.getByTestId('overlay-backdrop'))
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
-    await user.click(orbButton)
+    const platter = getPlatter()
+    await user.click(platter)
 
     act(() => {
       vi.advanceTimersByTime(60_000)
     })
 
     // Manual pause does not trigger sleep
-    await user.click(orbButton)
+    await user.click(platter)
     expect(platform.systemSleepCalls).toBe(0)
 
     // Resume and switch to 無限 does not trigger sleep
-    await user.click(orbButton)
+    await user.click(platter)
     await user.click(trigger)
     await user.click(screen.getByRole('button', { name: '無限' }))
     await user.click(screen.getByTestId('overlay-backdrop'))

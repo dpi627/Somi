@@ -1,46 +1,47 @@
-import gsap from 'gsap'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useMediaSessionBridge } from './audio/mediaSessionBridge'
+import { arcLengthForTimer } from './audio/music/sleepArc'
 import type { SoundEngine } from './audio/soundEngine'
 import { WebAudioSoundEngine } from './audio/webAudioSoundEngine'
+import { MosquitoCoil } from './bedside/MosquitoCoil'
+import { NightOwl } from './bedside/NightOwl'
+import { RecordCrate } from './bedside/RecordCrate'
+import { RetroFan } from './bedside/RetroFan'
+import { Turntable } from './bedside/Turntable'
 import { AboutModal } from './components/AboutModal'
-import { BreathingOrb } from './components/BreathingOrb'
-import { ControlDock } from './components/ControlDock'
 import { FramelessHeader } from './components/FramelessHeader'
-import { NoisePanel, NoiseTriggerButton } from './components/NoisePanel'
-import { TimerPanel, TimerTriggerButton } from './components/TimerPanel'
-import { ResponsiveOverlay } from './components/ResponsiveOverlay'
-import { TrackSwitcher } from './components/TrackSwitcher'
-import { VolumeControl, VolumeTriggerButton } from './components/VolumeControl'
-import {
-  BRAND_NAME,
-  GOODNIGHT_COPY,
-  ORB_HINTS,
-  TRACKS,
-  TRACK_BY_ID,
-  getGreetingForDate,
-} from './data/copy'
+import { NoisePanel } from './components/NoisePanel'
+import { TimerPanel } from './components/TimerPanel'
+import { BRAND_NAME, GOODNIGHT_COPY, STATUS_HINTS, SWIPE_HINT, getGreetingForDate } from './data/copy'
+import { TRACKS, TRACK_BY_ID, trackIndex } from './data/tracks'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useSleepTimer } from './hooks/useSleepTimer'
-import { useTrackCrossfade } from './hooks/useTrackCrossfade'
 import { useZenMode } from './hooks/useZenMode'
+import { PaperDefs } from './paper/PaperDefs'
+import { installPaperFibre } from './paper/paperTexture'
+import { terrazzoTileUrl } from './paper/terrazzo'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
 import { loadPreferences, savePreferences } from './storage/preferences'
-import { hexToRgba } from './utils/colorAndMath'
 import {
   DEFAULT_PREFERENCES,
   type ActivePanel,
   type AppStatus,
   type NoiseType,
   type SomiPreferences,
+  type TimerMinutes,
   type TrackId,
+  type WorldMode,
 } from './types/somi'
+import { BookCover } from './world/BookCover'
+import { PopupBook } from './world/PopupBook'
 
 export interface SomiAppProps {
   soundEngine?: SoundEngine
   platform?: PlatformAdapter
   initialActivePanel?: ActivePanel
+  /** Start on the closed book: the opening ritual. The bare app (and its tests) starts with the book already open. */
+  showCover?: boolean
 }
 
 function usesMobileLayout(): boolean {
@@ -48,10 +49,14 @@ function usesMobileLayout(): boolean {
     (window.innerHeight <= 480 && window.matchMedia?.('(pointer: coarse)').matches === true)
 }
 
+const WORLD_MODE: WorldMode = 'night'
+const TERRAZZO_URL = terrazzoTileUrl()
+
 export function SomiApp({
   soundEngine,
   platform,
   initialActivePanel = 'none',
+  showCover = false,
 }: SomiAppProps) {
   const ownedEngineRef = useRef<SoundEngine | null>(null)
   const defaultPlatformRef = useRef<PlatformAdapter | null>(null)
@@ -68,6 +73,7 @@ export function SomiApp({
 
   const [initialPrefs] = useState<SomiPreferences>(() => loadPreferences())
   const [playStatus, setPlayStatus] = useState<Exclude<AppStatus, 'zen'>>('idle')
+  const [loadingProgress, setLoadingProgress] = useState(0)
   const [trackId, setTrackId] = useState<TrackId>(initialPrefs.trackId)
   const [masterVolume, setMasterVolume] = useState<number>(initialPrefs.masterVolume)
   const [muted, setMuted] = useState<boolean>(false)
@@ -75,16 +81,18 @@ export function SomiApp({
   const [noiseLevel, setNoiseLevel] = useState<number>(initialPrefs.noiseLevel)
   const [activePanel, setActivePanel] = useState<ActivePanel>(initialActivePanel)
   const [isMobile, setIsMobile] = useState(usesMobileLayout)
+  const [bookOpen, setBookOpen] = useState(!showCover)
+  const [coverPresent, setCoverPresent] = useState(showCover)
+  const [dropReady, setDropReady] = useState(false)
+  const [pageHidden, setPageHidden] = useState(false)
+  const platterRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const syncLayout = () => {
-      const mobile = usesMobileLayout()
-      setIsMobile(mobile)
-      if (!mobile) {
-        setActivePanel((panel) => (panel === 'volume' ? 'none' : panel))
-      }
-    }
+    installPaperFibre()
+  }, [])
 
+  useEffect(() => {
+    const syncLayout = () => setIsMobile(usesMobileLayout())
     syncLayout()
     const coarsePointer = window.matchMedia?.('(pointer: coarse)')
     window.addEventListener('resize', syncLayout)
@@ -94,6 +102,7 @@ export function SomiApp({
       coarsePointer?.removeEventListener?.('change', syncLayout)
     }
   }, [])
+
   const [greeting, setGreeting] = useState<string>(() => getGreetingForDate(new Date()))
   const completingTimerRef = useRef(false)
   const trackIdRef = useRef<TrackId>(trackId)
@@ -105,51 +114,13 @@ export function SomiApp({
   const mutedRef = useRef(muted)
   mutedRef.current = muted
   const lastPersistedRef = useRef<SomiPreferences>(initialPrefs)
+  /** Wall-clock start of the current listening session (a fresh play), for the sleep arc. */
+  const sessionStartRef = useRef<number | null>(null)
 
   const isPlaying = playStatus === 'playing'
   const reducedMotion = usePrefersReducedMotion()
   const { isZen, toggleZen } = useZenMode({ isPlaying, activePanel })
   const status: AppStatus = isPlaying && isZen ? 'zen' : playStatus
-  const rootRef = useRef<HTMLDivElement>(null)
-  const auraRef = useRef<HTMLDivElement>(null)
-  const initialReducedMotionRef = useRef(reducedMotion)
-  const entranceTweenRef = useRef<gsap.core.Tween | null>(null)
-
-  useTrackCrossfade(auraRef, trackId, reducedMotion)
-
-  useLayoutEffect(() => {
-    const root = rootRef.current
-    if (!root || initialReducedMotionRef.current) return
-
-    const ctx = gsap.context(() => {
-      const targets = root.querySelectorAll<HTMLElement>('[data-entrance-group]')
-      if (targets.length === 0) return
-
-      entranceTweenRef.current = gsap.fromTo(
-        targets,
-        { y: 12, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.8,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity',
-        },
-      )
-    }, root)
-
-    return () => {
-      entranceTweenRef.current = null
-      ctx.revert()
-    }
-  }, [])
-
-  useEffect(() => {
-    if (reducedMotion && entranceTweenRef.current) {
-      entranceTweenRef.current.progress(1).kill()
-      entranceTweenRef.current = null
-    }
-  }, [reducedMotion])
 
   const handleTimerComplete = useCallback(() => {
     completingTimerRef.current = true
@@ -171,6 +142,22 @@ export function SomiApp({
     onComplete: handleTimerComplete,
     initialTimerMinutes: initialPrefs.timerMinutes,
   })
+  const remainingRef = useRef(remainingSeconds)
+  remainingRef.current = remainingSeconds
+
+  /**
+   * The music dissolves along the sleep arc so that it reaches its deepest state as the timer's final fade begins.
+   * The arc is measured from the session start, so a timer changed mid-session adds the time already played.
+   */
+  const syncSleepArc = useCallback(
+    (remaining: number | null) => {
+      const length = arcLengthForTimer(remaining)
+      const start = sessionStartRef.current
+      const elapsed = start === null ? 0 : Math.max(0, (Date.now() - start) / 1000)
+      engine.setSleepArcLength(length === null ? null : Math.round(elapsed + length))
+    },
+    [engine],
+  )
 
   useEffect(() => {
     if (initialPrefs.masterVolume !== DEFAULT_PREFERENCES.masterVolume) {
@@ -195,43 +182,22 @@ export function SomiApp({
     ) {
       return
     }
-    const nextPrefs: SomiPreferences = {
-      version: 1,
-      trackId,
-      masterVolume,
-      noiseType,
-      noiseLevel,
-      timerMinutes,
-    }
+    const nextPrefs: SomiPreferences = { version: 1, trackId, masterVolume, noiseType, noiseLevel, timerMinutes }
     lastPersistedRef.current = nextPrefs
     savePreferences(nextPrefs)
   }, [trackId, masterVolume, noiseType, noiseLevel, timerMinutes])
 
   useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      setGreeting(getGreetingForDate(new Date()))
-    }, 60_000)
-
-    return () => {
-      window.clearInterval(intervalId)
-    }
+    const intervalId = window.setInterval(() => setGreeting(getGreetingForDate(new Date())), 60_000)
+    return () => window.clearInterval(intervalId)
   }, [])
 
+  // Decorative motion rests while the page is hidden; the music does not
   useEffect(() => {
-    const syncVisibility = () => {
-      if (document.visibilityState === 'hidden' || document.hidden) {
-        gsap.globalTimeline.pause()
-      } else {
-        gsap.globalTimeline.resume()
-      }
-    }
-
+    const syncVisibility = () => setPageHidden(document.visibilityState === 'hidden' || document.hidden)
     syncVisibility()
     document.addEventListener('visibilitychange', syncVisibility)
-    return () => {
-      document.removeEventListener('visibilitychange', syncVisibility)
-      gsap.globalTimeline.resume()
-    }
+    return () => document.removeEventListener('visibilitychange', syncVisibility)
   }, [])
 
   useEffect(() => {
@@ -239,10 +205,12 @@ export function SomiApp({
       if (event.type === 'loading') {
         completingTimerRef.current = false
         setTrackId(event.trackId)
+        setLoadingProgress(event.progress)
         setPlayStatus('loading')
       } else if (event.type === 'playing') {
         completingTimerRef.current = false
         setTrackId(event.trackId)
+        setLoadingProgress(1)
         setPlayStatus('playing')
       } else if (event.type === 'paused') {
         if (completingTimerRef.current) {
@@ -267,14 +235,23 @@ export function SomiApp({
 
   const pausePlayback = useCallback(() => {
     cancelFadeIfScheduled()
+    engine.playSfx('arm')
     void engine.pause({ fadeOutSec: 1.5 })
   }, [cancelFadeIfScheduled, engine])
+
+  const startPlayback = useCallback(() => {
+    sessionStartRef.current = Date.now()
+    syncSleepArc(remainingRef.current)
+    engine.playSfx('arm')
+    void engine.play(trackIdRef.current, { fadeInSec: 1.5 })
+  }, [engine, syncSleepArc])
 
   const handleSelectTrack = useCallback(
     (nextId: TrackId) => {
       if (nextId === trackIdRef.current) return
       trackIdRef.current = nextId
       setTrackId(nextId)
+      engine.playSfx('drop')
       const currentStatus = playStatusRef.current
       if (currentStatus === 'playing' || currentStatus === 'loading') {
         void engine.switchTrack(nextId, { crossfadeSec: 1.5 })
@@ -283,9 +260,27 @@ export function SomiApp({
     [engine],
   )
 
+  /** A record dragged onto the platter: put it on and play it. */
+  const handleDropRecord = useCallback(
+    (nextId: TrackId) => {
+      const currentStatus = playStatusRef.current
+      if (currentStatus === 'playing' || currentStatus === 'loading') {
+        handleSelectTrack(nextId)
+        return
+      }
+      if (nextId !== trackIdRef.current) {
+        trackIdRef.current = nextId
+        setTrackId(nextId)
+      }
+      engine.playSfx('drop')
+      startPlayback()
+    },
+    [engine, handleSelectTrack, startPlayback],
+  )
+
   const cycleTrack = useCallback(
     (direction: -1 | 1) => {
-      const currentIndex = TRACKS.findIndex((track) => track.id === trackIdRef.current)
+      const currentIndex = trackIndex(trackIdRef.current)
       const safeIndex = currentIndex === -1 ? 0 : currentIndex
       const nextIndex = (safeIndex + direction + TRACKS.length) % TRACKS.length
       handleSelectTrack(TRACKS[nextIndex].id)
@@ -293,11 +288,7 @@ export function SomiApp({
     [handleSelectTrack],
   )
 
-  const startPlayback = useCallback(() => {
-    void engine.play(trackIdRef.current, { fadeInSec: 1.5 })
-  }, [engine])
-
-  const handleToggleOrb = useCallback(() => {
+  const handleTogglePlayback = useCallback(() => {
     const currentStatus = playStatusRef.current
     if (currentStatus === 'playing' || currentStatus === 'loading') {
       pausePlayback()
@@ -306,18 +297,22 @@ export function SomiApp({
     }
   }, [pausePlayback, startPlayback])
 
+  const handleSelectTimer = useCallback(
+    (minutes: TimerMinutes) => {
+      selectTimer(minutes)
+      syncSleepArc(minutes === null ? null : minutes * 60)
+    },
+    [selectTimer, syncSleepArc],
+  )
+
   useMediaSessionBridge({
     track: activeTrack,
     isPlaying,
     onPlay: () => {
-      if (!isPlaying && playStatusRef.current !== 'loading') {
-        startPlayback()
-      }
+      if (!isPlaying && playStatusRef.current !== 'loading') startPlayback()
     },
     onPause: () => {
-      if (isPlaying || playStatusRef.current === 'loading') {
-        pausePlayback()
-      }
+      if (isPlaying || playStatusRef.current === 'loading') pausePlayback()
     },
     onPreviousTrack: () => cycleTrack(-1),
     onNextTrack: () => cycleTrack(1),
@@ -352,13 +347,11 @@ export function SomiApp({
     engine.setMuted(nextMuted)
   }, [engine])
 
-  const handleCloseAnyPanel = useCallback(() => {
-    setActivePanel('none')
-  }, [])
+  const handleCloseAnyPanel = useCallback(() => setActivePanel('none'), [])
 
   useKeyboardShortcuts({
     activePanel,
-    onTogglePlayback: handleToggleOrb,
+    onTogglePlayback: handleTogglePlayback,
     onPrevTrack: () => cycleTrack(-1),
     onNextTrack: () => cycleTrack(1),
     onStepVolume: handleStepVolume,
@@ -367,13 +360,28 @@ export function SomiApp({
     onClosePanel: handleCloseAnyPanel,
   })
 
-  const togglePanel = useCallback((panel: Exclude<ActivePanel, 'none'>) => {
-    setActivePanel((current) => (current === panel ? 'none' : panel))
-  }, [])
+  const activePanelRef = useRef(activePanel)
+  activePanelRef.current = activePanel
 
-  const closePanel = useCallback((panel: Exclude<ActivePanel, 'none'>) => {
-    setActivePanel((current) => (current === panel ? 'none' : current))
-  }, [])
+  const togglePanel = useCallback(
+    (panel: Exclude<ActivePanel, 'none'>) => {
+      const next = activePanelRef.current === panel ? 'none' : panel
+      engine.playSfx(next === 'none' ? 'fold' : 'unfold')
+      activePanelRef.current = next
+      setActivePanel(next)
+    },
+    [engine],
+  )
+
+  const closePanel = useCallback(
+    (panel: Exclude<ActivePanel, 'none'>) => {
+      if (activePanelRef.current !== panel) return
+      engine.playSfx('fold')
+      activePanelRef.current = 'none'
+      setActivePanel('none')
+    },
+    [engine],
+  )
 
   const handleNoiseTypeChange = (nextType: NoiseType) => {
     setNoiseType(nextType)
@@ -385,152 +393,116 @@ export function SomiApp({
     engine.setNoise(noiseType, nextLevel)
   }
 
-  const captionText = status === 'completed' ? GOODNIGHT_COPY.title : ORB_HINTS[status]
+  const handleOpenCover = useCallback(() => {
+    // The tap that opens the book also unlocks audio on iOS: the first sound is the cover's paper
+    engine.playSfx('open')
+    setBookOpen(true)
+  }, [engine])
+
   const overlayPlacement = isMobile ? 'sheet' : 'popover'
   const modalOpen = activePanel === 'about' || (isMobile && activePanel !== 'none')
-  const volumeControls = (
-    <VolumeControl
-      volume={masterVolume}
-      muted={muted}
-      accentColor={activeTrack.accent}
-      onVolumeChange={handleVolumeChange}
-      onToggleMute={handleToggleMute}
-    />
-  )
+  const hint = status === 'completed' ? GOODNIGHT_COPY.subtitle : STATUS_HINTS[status]
+  const dimStyle = { opacity: isDimmed ? 0.12 : 1 } as CSSProperties
 
   return (
     <div
-      ref={rootRef}
+      data-world-mode={WORLD_MODE}
       data-theme-track={trackId}
       data-active-panel={activePanel}
       data-desktop-shell={activePlatform.isDesktop ? 'true' : 'false'}
       data-layout={isMobile ? 'mobile' : 'desktop'}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
+      data-motion={pageHidden ? 'still' : 'live'}
       data-player-status={status}
+      data-book={bookOpen ? 'open' : 'closed'}
       className="somi-app"
       style={{ '--somi-accent': activeTrack.accent } as CSSProperties}
     >
-      <div className="somi-player" inert={modalOpen}>
-        <div ref={auraRef} data-testid="ambient-aura" aria-hidden="true" className="somi-aura">
-          {TRACKS.map((track) => (
-            <div
-              key={track.id}
-              data-aura-layer=""
-              data-track-layer={track.id}
-              className="somi-aura-layer"
-              style={{
-                background: `radial-gradient(ellipse at var(--somi-aura-origin, 50% 54%), ${hexToRgba(track.accent, 0.17)} 0%, ${hexToRgba(track.auraSecondary, 0.14)} 34%, transparent 69%)`,
-              }}
-            />
-          ))}
-        </div>
-
-        <header
-          className={`somi-header transition-opacity ${isDimmed ? 'duration-[1400ms]' : 'duration-[600ms]'}`}
-          style={{ opacity: isDimmed ? 0.12 : 1 }}
-        >
-          <div data-entrance-group="">
-            <div data-testid="top-breathing-space" className="somi-window-space w-full h-9 min-h-[36px]">
-              <FramelessHeader platform={activePlatform} />
-            </div>
-            <div className="somi-header-row">
-              <span className="somi-brand font-brand">{BRAND_NAME}</span>
-              <button
-                type="button"
-                data-about-trigger="true"
-                onClick={() => togglePanel('about')}
-                aria-label="關於 Somi"
-                aria-expanded={activePanel === 'about'}
-                aria-controls={activePanel === 'about' ? 'somi-about' : undefined}
-                aria-haspopup="dialog"
-                className="somi-control somi-about-trigger"
-              >
-                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
-                  <circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.6" />
-                  <path d="M10 9.25v4.25" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  <circle cx="10" cy="6.5" r="0.9" fill="currentColor" />
-                </svg>
-                <span className="somi-about-label">關於</span>
-              </button>
-            </div>
+      <PaperDefs />
+      <div className="somi-tabletop" aria-hidden="true" style={{ '--terrazzo': TERRAZZO_URL } as CSSProperties} />
+      <div className="somi-room" inert={modalOpen || coverPresent}>
+        <header className="somi-header" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
+          <div data-testid="top-breathing-space" className="somi-window-space">
+            <FramelessHeader platform={activePlatform} />
+          </div>
+          <div className="somi-header-row">
+            <span className="somi-brand">{BRAND_NAME}</span>
+            <p className="somi-greeting">{greeting}</p>
           </div>
         </header>
 
         <main className="somi-main">
-          <div data-entrance-group="" className="somi-stage">
-            <div className="somi-stage-copy">
-              <h1 className="somi-track-title">{activeTrack.title}</h1>
-              <p className="somi-scene-subtitle font-brand">{activeTrack.subtitle}</p>
-              <p className="somi-greeting">{greeting}</p>
-            </div>
-            <div className="somi-orb-area">
-              <BreathingOrb
-                status={status}
-                trackId={trackId}
-                trackLabel={`${activeTrack.title} · ${activeTrack.subtitle}`}
-                reducedMotion={reducedMotion}
-                onToggle={handleToggleOrb}
-                onSwipePrev={() => cycleTrack(-1)}
-                onSwipeNext={() => cycleTrack(1)}
-              />
-              <div className="somi-orb-caption" aria-live="polite" aria-atomic="true">
-                <span className="sr-only">{activeTrack.title} · {activeTrack.subtitle}{' '}</span>
-                <p>{captionText}</p>
-                {status === 'completed' && <p className="somi-caption-detail">{GOODNIGHT_COPY.subtitle}</p>}
-                {status === 'idle' && <p className="somi-caption-detail">左右拖曳切換聲景</p>}
-              </div>
-            </div>
-          </div>
-        </main>
+          <PopupBook
+            trackId={trackId}
+            status={status}
+            opened={bookOpen}
+            reducedMotion={reducedMotion}
+            onSwipePrev={() => cycleTrack(-1)}
+            onSwipeNext={() => cycleTrack(1)}
+          />
 
-        <ControlDock
-          dimmed={isDimmed}
-          trackSlot={<TrackSwitcher activeTrackId={trackId} onSelectTrack={handleSelectTrack} />}
-          volumeSlot={isMobile ? (
-            <VolumeTriggerButton
+          <section className="somi-label" aria-live="polite" aria-atomic="true" data-dim={isDimmed ? 'true' : undefined}>
+            <h1 className="somi-track-title">{activeTrack.title}</h1>
+            <p className="somi-track-meta">
+              {activeTrack.subtitle} · {activeTrack.animal} · {activeTrack.habitat}
+            </p>
+            <p className="somi-hint">{status === 'completed' ? GOODNIGHT_COPY.title : hint}</p>
+            {status === 'completed' && <p className="somi-hint-detail">{GOODNIGHT_COPY.subtitle}</p>}
+            {status === 'idle' && <p className="somi-hint-detail">{SWIPE_HINT}</p>}
+          </section>
+
+          <div className="somi-desk" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
+            <RetroFan
+              noiseType={noiseType}
+              noiseLevel={noiseLevel}
+              running={isPlaying}
+              open={activePanel === 'noise'}
+              onToggle={() => togglePanel('noise')}
+            />
+            <Turntable
+              track={activeTrack}
+              status={status}
+              loadingProgress={loadingProgress}
               volume={masterVolume}
               muted={muted}
-              open={activePanel === 'volume'}
-              onToggle={() => togglePanel('volume')}
+              dropReady={dropReady}
+              platterRef={platterRef}
+              onToggle={handleTogglePlayback}
+              onSwipePrev={() => cycleTrack(-1)}
+              onSwipeNext={() => cycleTrack(1)}
+              onVolumeChange={handleVolumeChange}
+              onToggleMute={handleToggleMute}
             />
-          ) : <div className="somi-volume-inline">{volumeControls}</div>}
-          timerSlot={
-            <TimerTriggerButton
+            <MosquitoCoil
               timerMinutes={timerMinutes}
               remainingSeconds={remainingSeconds}
+              lit={isPlaying}
               isOpen={activePanel === 'timer'}
               isDesktop={activePlatform.isDesktop}
               sleepComputerOnEnd={sleepComputerOnEnd}
-              accentColor={activeTrack.accent}
               onToggle={() => togglePanel('timer')}
             />
-          }
-          noiseSlot={
-            <NoiseTriggerButton
-              open={activePanel === 'noise'}
-              noiseType={noiseType}
-              onToggle={() => togglePanel('noise')}
-            />
-          }
-        />
+          </div>
+        </main>
+
+        <footer className="somi-footer" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
+          <RecordCrate
+            activeTrackId={trackId}
+            targetRef={platterRef}
+            onSelect={handleSelectTrack}
+            onDrop={handleDropRecord}
+            onDragOverTarget={setDropReady}
+          />
+          <NightOwl open={activePanel === 'about'} dim={isDimmed} onToggle={() => togglePanel('about')} />
+        </footer>
       </div>
 
-      <ResponsiveOverlay
-        id="somi-volume"
-        open={isMobile && activePanel === 'volume'}
-        onClose={() => closePanel('volume')}
-        ariaLabel="主音量"
-        placement="sheet"
-        triggerSelector="#somi-volume-trigger, .somi-volume-inline input"
-      >
-        {volumeControls}
-      </ResponsiveOverlay>
       <TimerPanel
         open={activePanel === 'timer'}
         placement={overlayPlacement}
         onClose={() => closePanel('timer')}
         timerMinutes={timerMinutes}
-        onSelectTimer={selectTimer}
+        onSelectTimer={handleSelectTimer}
         isDesktop={activePlatform.isDesktop}
         sleepComputerOnEnd={sleepComputerOnEnd}
         onToggleSleepComputer={toggleSleepComputerOnEnd}
@@ -545,15 +517,15 @@ export function SomiApp({
         onNoiseTypeChange={handleNoiseTypeChange}
         onNoiseLevelChange={handleNoiseLevelChange}
       />
-      <AboutModal
-        open={activePanel === 'about'}
-        placement={isMobile ? 'sheet' : 'modal'}
-        onClose={() => closePanel('about')}
-      />
+      <AboutModal open={activePanel === 'about'} placement={isMobile ? 'sheet' : 'modal'} onClose={() => closePanel('about')} />
+
+      {coverPresent && (
+        <BookCover reducedMotion={reducedMotion} onOpen={handleOpenCover} onGone={() => setCoverPresent(false)} />
+      )}
     </div>
   )
 }
 
 export default function App() {
-  return <SomiApp />
+  return <SomiApp showCover />
 }

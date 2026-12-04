@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
+import { getPlatter } from './test/somiQueries'
 
 describe('SomiApp About / General Wellness modal & Phase 2 frameless header', () => {
   it('opens About modal from the About button with acoustic principles, shortcuts, and General Wellness disclaimer, and closes on Esc, backdrop, or close button', async () => {
@@ -84,7 +85,7 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
 
     render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
 
-    const orbButton = screen.getByRole('button', { name: /輕觸光球開始陪伴/i })
+    const orbButton = getPlatter()
     await user.click(orbButton)
     expect(orbButton).toHaveAttribute('data-status', 'playing')
 

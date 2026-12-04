@@ -1,0 +1,449 @@
+/* ── Bedside objects: each one is a paper piece standing on the terrazzo desk, pressed like card ── */
+
+.bt-object {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
+}
+
+.bt-object svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+@media (hover: hover) {
+  .bt-object:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.bt-object:active {
+  transform: translate(1px, 2px);
+}
+
+/* ── The turntable ── */
+
+.bt-turntable {
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 300 / 240;
+}
+
+.bt-plinth,
+.bt-arm {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.bt-arm {
+  pointer-events: none;
+}
+
+.bt-arm-swing {
+  transform-origin: 262px 44px;
+  transform: rotate(var(--arm, 0deg));
+  transition: transform 0.9s cubic-bezier(0.45, 0, 0.25, 1);
+}
+
+.bt-turntable[data-status='loading'] .bt-arm-swing {
+  transition-duration: 0.5s;
+}
+
+.bt-platter {
+  position: absolute;
+  inset-inline-start: 10%;
+  inset-block-start: 3.333%;
+  inline-size: 65.333%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bt-platter:focus-visible {
+  outline-offset: 2px;
+}
+
+.bt-record-drop {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  animation: bt-record-drop 0.62s var(--paper-down) both;
+}
+
+@keyframes bt-record-drop {
+  from {
+    opacity: 0;
+    transform: translate(-6px, -16px) scale(1.06);
+  }
+}
+
+.bt-record {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  /* about 8 rpm: calmer than a real 33⅓ */
+  animation: bt-spin 7.5s linear infinite;
+  animation-play-state: paused;
+}
+
+.bt-turntable:is([data-status='playing'], [data-status='zen']) .bt-record {
+  animation-play-state: running;
+}
+
+@keyframes bt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bt-turntable[data-drop-ready] .bt-platter {
+  box-shadow: 0 0 0 3px rgb(242 181 94 / 0.55);
+}
+
+.bt-mute {
+  position: absolute;
+  inset-inline-start: 5%;
+  inset-block-start: 6.25%;
+  inline-size: 10%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: #6b4329;
+  box-shadow: var(--cut), 1px 2px 0 #4a2e1c, var(--contact);
+  cursor: pointer;
+}
+
+.bt-mute::before {
+  /* a comfortable hit area round a small key */
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+.bt-mute svg {
+  inline-size: 80%;
+}
+
+.bt-mute[aria-pressed='true'] {
+  transform: translate(1px, 1px);
+  background: #5e3b24;
+  box-shadow: var(--cut), 0 0 0 #4a2e1c, 1px 1px 1px rgb(18 23 53 / 0.5);
+}
+
+.bt-knob {
+  position: absolute;
+  inset-inline-start: 5.333%;
+  inset-block-start: 69.167%;
+  inline-size: 14.667%;
+  aspect-ratio: 1;
+  touch-action: none;
+  cursor: grab;
+}
+
+.bt-knob::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+
+.bt-knob[data-turning] {
+  cursor: grabbing;
+}
+
+.bt-knob svg {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.bt-knob-cap {
+  transition: transform 0.15s ease-out;
+}
+
+.bt-knob[data-turning] .bt-knob-cap {
+  transition: none;
+}
+
+/* the real range input sits over the knob for keyboards and screen readers; the pointer turns the knob itself */
+.bt-knob-input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bt-knob:has(.bt-knob-input:focus-visible) {
+  outline: 2px dashed var(--page);
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+
+/* ── The fan ── */
+
+.bt-fan {
+  inline-size: min(100%, 4rem);
+  justify-self: center;
+}
+
+.bt-fan-blades {
+  transform-box: view-box;
+  transform-origin: 33px 34px;
+}
+
+.bt-fan[data-running] .bt-fan-blades {
+  animation: bt-spin var(--spin, 2s) linear infinite;
+}
+
+.bt-pilot {
+  position: absolute;
+  inset-block-end: 14%;
+  inset-inline-end: 18%;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--light);
+  box-shadow: 0 0 6px 2px rgb(242 181 94 / 0.35);
+}
+
+/* ── The mosquito coil ── */
+
+.bt-coil {
+  inline-size: min(100%, 4.2rem);
+  justify-self: center;
+  row-gap: 0.15rem;
+}
+
+.bt-smoke {
+  animation: bt-smoke 5s ease-in-out infinite;
+}
+
+@keyframes bt-smoke {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: translate(0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(2px, -3px);
+  }
+}
+
+.bt-ember-glow {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: bt-ember 2.6s ease-in-out infinite;
+}
+
+@keyframes bt-ember {
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+.bt-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.12rem 0.45rem 0.14rem;
+  font-size: 0.78rem;
+  color: var(--ink);
+  background: var(--paper-fibre, none) 0 0 / 256px, var(--page);
+  border-radius: 2px 3px 2px 4px;
+  box-shadow: var(--cut), 1px 1px 0 var(--edge), var(--contact);
+  transform: rotate(2deg);
+}
+
+.bt-tag::before {
+  /* the string the tag hangs from */
+  content: '';
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  inline-size: 1px;
+  block-size: 0.5rem;
+  background: rgb(239 220 174 / 0.5);
+}
+
+.bt-tag strong {
+  font-weight: 600;
+}
+
+.bt-tag-mark {
+  display: inline-grid;
+  inline-size: 0.8rem;
+  color: var(--accent-ink);
+}
+
+/* ── The owl lamp ── */
+
+.bt-owl {
+  inline-size: 3.6rem;
+  flex: none;
+}
+
+.bt-lamp-pool,
+.bt-lamp-shade {
+  transition: opacity 1.4s ease, fill 1.4s ease;
+}
+
+.bt-owl[data-dim] .bt-lamp-pool {
+  opacity: 0;
+}
+
+.bt-owl[data-dim] .bt-lamp-shade {
+  fill: #8f7a5e;
+}
+
+.bt-owl-eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pc-blink 6s infinite;
+}
+
+.bt-owl-sleep {
+  display: none;
+}
+
+.bt-owl[data-dim] .bt-owl-eyes {
+  display: none;
+}
+
+.bt-owl[data-dim] .bt-owl-sleep {
+  display: inline;
+}
+
+/* ── The record crate ── */
+
+.bt-crate {
+  position: relative;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  padding-inline: 0.5rem;
+}
+
+.bt-crate-box {
+  position: absolute;
+  inset: 46% 0 0;
+  border-radius: 3px 4px 3px 5px;
+  background: var(--paper-fibre, none) 0 0 / 256px, #a77d52;
+  box-shadow: var(--cut), 1px 2px 0 #7d5a38, var(--contact), var(--cast);
+}
+
+.bt-crate-box::after {
+  /* a kraft label printed on the crate */
+  content: '';
+  position: absolute;
+  inset-block-end: 22%;
+  inset-inline: 38%;
+  block-size: 18%;
+  border-radius: 2px;
+  background: rgb(239 220 174 / 0.55);
+}
+
+.bt-sleeves {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding-block-end: 0.35rem;
+}
+
+.bt-sleeve {
+  position: relative;
+  flex: none;
+  inline-size: clamp(3rem, 14.5vw, 3.8rem);
+  margin-inline: -0.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  transform: rotate(var(--tilt, 0deg));
+  transform-origin: 50% 100%;
+  transition: transform 0.6s var(--paper-up);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bt-sleeve svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+@media (hover: hover) {
+  .bt-sleeve:hover {
+    transform: rotate(var(--tilt, 0deg)) translateY(-4px);
+  }
+}
+
+.bt-sleeve[data-active] {
+  transform: rotate(var(--tilt, 0deg)) translateY(-7px);
+}
+
+.bt-sleeve[data-dragging] {
+  opacity: 0.65;
+}
+
+.bt-drag-record {
+  position: fixed;
+  z-index: 40;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 5.5rem;
+  margin: -2.75rem 0 0 -2.75rem;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.bt-drag-record svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+  transition: transform 0.2s ease;
+}
+
+.bt-drag-record[data-over] svg {
+  transform: scale(1.08);
+}
+
+/* Zen: the desk lamp goes out, the record keeps turning slowly in the dark */
+.somi-app[data-reduced-motion='true'] :is(.bt-record-drop, .bt-smoke, .bt-ember-glow, .bt-owl-eyes) {
+  animation: none;
+}
+
+.somi-app[data-reduced-motion='true'] .bt-record {
+  animation-duration: 30s;
+}
+
+.somi-app[data-reduced-motion='true'] :is(.bt-arm-swing, .bt-sleeve) {
+  transition-duration: 0.01s;
+}
