@@ -1,3 +1,4 @@
+import type { SfxKind } from '../../audio/paperSfx'
 import type { SoundEngine, SoundEngineEvent } from '../../audio/soundEngine'
 import type { NoiseType, TrackId } from '../../types/somi'
 
@@ -10,6 +11,8 @@ export class FakeSoundEngine implements SoundEngine {
   readonly noiseCalls: Array<{ type: NoiseType; level: number }> = []
   readonly sleepFadeCalls: number[] = []
   cancelSleepFadeCount = 0
+  readonly arcLengthCalls: Array<number | null> = []
+  readonly sfxCalls: SfxKind[] = []
   disposed = false
 
   currentTrackId: TrackId | null = null
@@ -81,6 +84,14 @@ export class FakeSoundEngine implements SoundEngine {
 
   cancelSleepFadeOut(): void {
     this.cancelSleepFadeCount += 1
+  }
+
+  setSleepArcLength(seconds: number | null): void {
+    this.arcLengthCalls.push(seconds)
+  }
+
+  playSfx(kind: SfxKind): void {
+    this.sfxCalls.push(kind)
   }
 
   subscribe(listener: (event: SoundEngineEvent) => void): () => void {

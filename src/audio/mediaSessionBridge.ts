@@ -233,7 +233,7 @@ export function createMediaSessionBridge(handlers: MediaSessionHandlers): MediaS
         try {
           mediaSession.metadata = new MediaMetadata({
             title: `Somi — ${track.title}`,
-            artist: track.subtitle,
+            artist: `${track.animal} · ${track.subtitle}`,
             album: ALBUM_TITLE,
             artwork: ARTWORK,
           })

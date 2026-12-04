@@ -10,7 +10,7 @@ describe('WebAudioSoundEngine acoustic safety', () => {
       createAudioContext: () => fakeCtx,
     })
 
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
 
     expect(fakeCtx.resumeCount).toBe(1)
 
@@ -46,7 +46,7 @@ describe('WebAudioSoundEngine acoustic safety', () => {
     const events: SoundEngineEvent[] = []
     engine.subscribe((event) => events.push(event))
 
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
 
     const compressor = fakeCtx.compressors[0]
     const sleepFadeGain = compressor.connectedTo[0] as FakeGainNode
@@ -60,7 +60,7 @@ describe('WebAudioSoundEngine acoustic safety', () => {
       value: 0.65,
       time: 1.5,
     })
-    expect(events.some((e) => e.type === 'playing' && e.trackId === 'deep-mist')).toBe(true)
+    expect(events.some((e) => e.type === 'playing' && e.trackId === 'cloud-forest')).toBe(true)
 
     fakeCtx.advanceTime(1.5)
     expect(masterGain.gain.value).toBeCloseTo(0.65, 4)
@@ -82,13 +82,13 @@ describe('WebAudioSoundEngine acoustic safety', () => {
     engine.dispose()
   })
 
-  it('produces finite, bounded noise buffer samples for Deep Mist', async () => {
+  it('produces finite, bounded noise buffer samples for Cloud Forest', async () => {
     const fakeCtx = new FakeAudioContext()
     const engine = new WebAudioSoundEngine({
       createAudioContext: () => fakeCtx,
     })
 
-    await engine.play('deep-mist')
+    await engine.play('cloud-forest')
 
     expect(fakeCtx.buffers.length).toBeGreaterThanOrEqual(1)
     for (const buf of fakeCtx.buffers) {

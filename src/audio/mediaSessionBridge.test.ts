@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMediaSessionBridge } from './mediaSessionBridge'
+import { TRACK_BY_ID } from '../data/tracks'
 
 interface MockMediaMetadataInit {
   title?: string
@@ -8,21 +9,8 @@ interface MockMediaMetadataInit {
   artwork?: Array<{ src: string; sizes?: string; type?: string }>
 }
 
-const DEEP_MIST = {
-  id: 'deep-mist' as const,
-  title: '深夜微霧',
-  subtitle: 'Deep Mist',
-  accent: '#C9A97E',
-  auraSecondary: '#6B4E2E',
-}
-
-const SLOW_TIDE = {
-  id: 'slow-tide' as const,
-  title: '緩慢潮汐',
-  subtitle: 'Slow Tide',
-  accent: '#7B8CDE',
-  auraSecondary: '#374480',
-}
+const DEEP_MIST = TRACK_BY_ID['cloud-forest']
+const SLOW_TIDE = TRACK_BY_ID['moon-tide']
 
 function readAscii(view: DataView, start: number, length: number): string {
   let out = ''
@@ -176,8 +164,8 @@ describe('MediaSessionBridge', () => {
 
     expect(mediaSessionMock.playbackState).toBe('playing')
     expect(mediaSessionMock.metadata).toEqual({
-      title: 'Somi — 深夜微霧',
-      artist: 'Deep Mist',
+      title: 'Somi — 雲海檜林',
+      artist: '台灣黑熊 · Cloud Forest',
       album: 'Somi 夜間助眠陪伴',
       artwork: [
         { src: './icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -188,8 +176,8 @@ describe('MediaSessionBridge', () => {
     bridge.sync({ track: SLOW_TIDE, isPlaying: false })
 
     expect(mediaSessionMock.playbackState).toBe('paused')
-    expect(mediaSessionMock.metadata?.title).toBe('Somi — 緩慢潮汐')
-    expect(mediaSessionMock.metadata?.artist).toBe('Slow Tide')
+    expect(mediaSessionMock.metadata?.title).toBe('Somi — 月光潮汐')
+    expect(mediaSessionMock.metadata?.artist).toBe('台灣白海豚 · Moon Tide')
 
     bridge.dispose()
   })

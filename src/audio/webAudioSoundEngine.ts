@@ -12,16 +12,21 @@ import {
   type GainNodeLike,
 } from './audioContextFactory'
 import { createBrownNoiseBuffer, createPinkNoiseBuffer } from './noiseGenerator'
+import { SFX_MIN_GAP_SEC, renderSfx, type SfxKind } from './paperSfx'
 import type { SoundEngine, SoundEngineEvent } from './soundEngine'
 import type { TrackSource, TrackSourceFactory } from './trackSource'
-import { createDeepMistTrack } from './tracks/deepMist'
-import { createQuietRainTrack } from './tracks/quietRain'
-import { createSlowTideTrack } from './tracks/slowTide'
+import { createBambooRainTrack } from './tracks/bambooRain'
+import { createCloudForestTrack } from './tracks/cloudForest'
+import { createFireflyCreekTrack } from './tracks/fireflyCreek'
+import { createMoonTideTrack } from './tracks/moonTide'
+import { createStarryPaddiesTrack } from './tracks/starryPaddies'
 
 const MASTER_LOWPASS_HZ = 3800
 const NOISE_HEADROOM = 0.35
 const SLEEP_FADE_FLOOR = 0.0001
 const DEFAULT_FADE_SEC = 1.5
+/** Paper sounds sit ~18 dB under the music's peak (papercraft sound guide, section 6). */
+const SFX_LEVEL = 0.5
 
 function cancelAndSetValue(param: AudioParamLike, value: number, now: number): void {
   param.cancelScheduledValues(now)
@@ -55,6 +60,9 @@ export class WebAudioSoundEngine implements SoundEngine {
   private compressor: DynamicsCompressorNodeLike | null = null
   private sleepFadeGain: GainNodeLike | null = null
   private masterGain: GainNodeLike | null = null
+  private sfxGain: GainNodeLike | null = null
+  private lastSfxAt = -Infinity
+  private sfxCount = 0
 
   private activeTrack: ActiveTrackState | null = null
   private noiseGain: GainNodeLike | null = null
@@ -71,13 +79,17 @@ export class WebAudioSoundEngine implements SoundEngine {
   private operationToken = 0
   private stopTimer: ReturnType<typeof setTimeout> | null = null
   private readonly fadingOutTracks = new Set<FadingTrackEntry>()
+  private sessionStartedAt = 0
+  private arcLengthSec: number | null = null
 
   constructor(options: WebAudioSoundEngineOptions = {}) {
     this.createAudioContext = options.createAudioContext ?? createBrowserAudioContext
     this.trackFactories = {
-      'deep-mist': createDeepMistTrack,
-      'slow-tide': createSlowTideTrack,
-      'quiet-rain': createQuietRainTrack,
+      'cloud-forest': createCloudForestTrack,
+      'firefly-creek': createFireflyCreekTrack,
+      'moon-tide': createMoonTideTrack,
+      'bamboo-rain': createBambooRainTrack,
+      'starry-paddies': createStarryPaddiesTrack,
       ...options.trackSources,
     }
   }
@@ -123,7 +135,9 @@ export class WebAudioSoundEngine implements SoundEngine {
       const trackGain = ctx.createGain()
       trackGain.gain.setValueAtTime(1, now)
       trackGain.connect(this.mixBus!)
-      source.start(ctx, trackGain)
+      // a fresh play begins a new listening session: the sleep arc starts over
+      this.sessionStartedAt = now
+      source.start(ctx, trackGain, { sessionStartedAt: now, arcLengthSec: this.arcLengthSec })
       this.activeTrack = { id: trackId, source, gainNode: trackGain }
 
       if (this.noiseSourceStopping) {
@@ -241,7 +255,11 @@ export class WebAudioSoundEngine implements SoundEngine {
       cancelAndSetValue(nextGain.gain, 0, now)
       nextGain.gain.linearRampToValueAtTime(1, now + Math.max(0.01, crossfadeSec))
       nextGain.connect(this.mixBus!)
-      nextSource.start(ctx, nextGain)
+      // switching records keeps the session: the new track picks up the sleep arc where it is
+      nextSource.start(ctx, nextGain, {
+        sessionStartedAt: this.sessionStartedAt,
+        arcLengthSec: this.arcLengthSec,
+      })
 
       this.activeTrack = { id: trackId, source: nextSource, gainNode: nextGain }
 
@@ -284,6 +302,44 @@ export class WebAudioSoundEngine implements SoundEngine {
     if (this.isPlaying) {
       this.rampMasterGain(0.05)
     }
+  }
+
+  setSleepArcLength(seconds: number | null): void {
+    this.arcLengthSec = seconds
+    this.activeTrack?.source.setArcLength?.(seconds)
+  }
+
+  playSfx(kind: SfxKind): void {
+    if (this.muted || this.masterVolume <= 0) return
+    void this.ensureAudioGraph()
+      .then((ctx) => {
+        const now = ctx.currentTime
+        if (now - this.lastSfxAt < SFX_MIN_GAP_SEC) return
+        this.lastSfxAt = now
+        if (!this.sfxGain) {
+          this.sfxGain = ctx.createGain()
+          this.sfxGain.connect(ctx.destination)
+        }
+        const { buffer, level } = renderSfx(ctx, kind, this.sfxCount++)
+        const source = ctx.createBufferSource()
+        source.buffer = buffer
+        const gain = ctx.createGain()
+        gain.gain.setValueAtTime(level * SFX_LEVEL * this.effectiveVolume(), now)
+        source.connect(gain)
+        gain.connect(this.sfxGain)
+        source.start(now + 0.01)
+        setTimeout(() => {
+          try {
+            source.disconnect()
+            gain.disconnect()
+          } catch {
+            // Ignore nodes already released with the context
+          }
+        }, Math.ceil((buffer.duration + 0.1) * 1000))
+      })
+      .catch(() => {
+        // A paper sound is decoration: never let it surface an error
+      })
   }
 
   setNoise(type: NoiseType, level: number): void {
@@ -337,6 +393,7 @@ export class WebAudioSoundEngine implements SoundEngine {
     this.compressor?.disconnect()
     this.sleepFadeGain?.disconnect()
     this.masterGain?.disconnect()
+    this.sfxGain?.disconnect()
 
     if (this.ctx && this.ctx.state !== 'closed') {
       void this.ctx.close()
@@ -348,6 +405,7 @@ export class WebAudioSoundEngine implements SoundEngine {
     this.compressor = null
     this.sleepFadeGain = null
     this.masterGain = null
+    this.sfxGain = null
     this.noiseGain = null
     this.listeners.clear()
   }

@@ -67,7 +67,7 @@ describe('WebAudioSoundEngine master volume, mute, and ambient noise ramps', () 
       createAudioContext: () => fakeCtx,
     })
 
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
     fakeCtx.advanceTime(1.5)
 
     const { masterGain } = getMasterBusNodes(fakeCtx)
@@ -128,7 +128,7 @@ describe('WebAudioSoundEngine master volume, mute, and ambient noise ramps', () 
     engine.setNoise('pink', 0.5)
     expect(fakeCtx.bufferSources).toHaveLength(0)
 
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
     const mixBus = getMixBus(fakeCtx)
 
     // Noise source now started and routed through noiseGain -> mixBus (scaled by masterGain)
@@ -180,7 +180,7 @@ describe('WebAudioSoundEngine master volume, mute, and ambient noise ramps', () 
     })
 
     engine.setNoise('pink', 0.5)
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
     const mixBus = getMixBus(fakeCtx)
     const noiseGain = fakeCtx.gainNodes.find(
       (g) =>
@@ -199,7 +199,7 @@ describe('WebAudioSoundEngine master volume, mute, and ambient noise ramps', () 
 
     // Resume after 0.4s (before 1.56s stopTimer runs)
     fakeCtx.advanceTime(0.4)
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
 
     const activeNoiseSources = fakeCtx.bufferSources.filter(
       (s) => s.connectedTo.includes(noiseGain) && !s.disconnected && s.stoppedAt === null,

@@ -9,7 +9,7 @@ describe('WebAudioSoundEngine sleep fade-out', () => {
       createAudioContext: () => fakeCtx,
     })
 
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
     fakeCtx.advanceTime(1.5)
 
     const compressor = fakeCtx.compressors[0]
@@ -42,7 +42,7 @@ describe('WebAudioSoundEngine sleep fade-out', () => {
       createAudioContext: () => fakeCtx,
     })
 
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
     fakeCtx.advanceTime(1.5)
 
     const compressor = fakeCtx.compressors[0]
@@ -87,7 +87,7 @@ describe('WebAudioSoundEngine sleep fade-out', () => {
       createAudioContext: () => fakeCtx,
     })
 
-    await engine.play('deep-mist', { fadeInSec: 1.5 })
+    await engine.play('cloud-forest', { fadeInSec: 1.5 })
     fakeCtx.advanceTime(1.5)
 
     const compressor = fakeCtx.compressors[0]
