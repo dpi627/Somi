@@ -126,6 +126,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "papercraft": {
+      "commit": "30e9aaff8aa244e2237f3ea8921952dcd2e8cda8",
+      "computedHash": "0f9cda0c6b2456fe0d9e063134800acdc0bef305e3fd297182414da2156606dc",
+      "skillPath": "skills/papercraft/SKILL.md",
+      "source": "xikhar/papercraft",
+      "sourceType": "github"
+    },
     "perfect-docs": {
       "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
       "computedHash": "6221bc87297bacbee693f46d6bb081b5e385ede64017c66a6b40dddddf4ffddf",
