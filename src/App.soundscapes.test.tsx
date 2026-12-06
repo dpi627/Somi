@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
-import { PAGE_FOLD_MS } from './world/PopupBook'
+import { PAGE_FOLD_MS } from './scene3d/timings'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
-import { getBook, getPlatter, getSleeve } from './test/somiQueries'
+import { getBook, getPlatter, getSleeve, getWorld } from './test/somiQueries'
 
 const RECORDS = [
   '雲海檜林 · Cloud Forest',
@@ -57,7 +57,7 @@ describe('SomiApp records: the crate, the platter and the pop-up book', () => {
     })
     expect(getBook()).toHaveAttribute('data-phase', 'standing')
     expect(getBook()).toHaveAttribute('data-scene', 'moon-tide')
-    expect(getBook().querySelector('[data-animal="dolphin"]')).toBeInTheDocument()
+    expect(getBook()).toHaveAttribute('data-animal', 'dolphin')
 
     await user.click(getPlatter())
     expect(soundEngine.playCalls).toEqual([{ trackId: 'moon-tide', fadeInSec: 1.5 }])
@@ -139,13 +139,16 @@ describe('SomiApp records: the crate, the platter and the pop-up book', () => {
 
     fireEvent.pointerDown(sleeve, { isPrimary: true, clientX: 300, clientY: 800, pointerId: 7, button: 0 })
     fireEvent.pointerMove(sleeve, { clientX: 260, clientY: 720, pointerId: 7 })
-    expect(document.querySelector('.bt-drag-record')).toBeInTheDocument()
+    // the lifted record follows the finger in the desk world
+    expect(getWorld().state.crate.drag).toEqual({ trackId: 'starry-paddies', clientX: 260, clientY: 720, overPlatter: false })
     fireEvent.pointerMove(sleeve, { clientX: 180, clientY: 580, pointerId: 7 })
     expect(document.querySelector('.bt-turntable')).toHaveAttribute('data-drop-ready', 'true')
+    expect(getWorld().state.crate.drag).toMatchObject({ overPlatter: true })
+    expect(getWorld().state.turntable.dropReady).toBe(true)
     fireEvent.pointerUp(sleeve, { clientX: 180, clientY: 580, pointerId: 7 })
     fireEvent.click(sleeve, { detail: 1 })
 
-    expect(document.querySelector('.bt-drag-record')).not.toBeInTheDocument()
+    expect(getWorld().state.crate.drag).toBeNull()
     expect(rootShell).toHaveAttribute('data-theme-track', 'starry-paddies')
     expect(soundEngine.playCalls).toEqual([{ trackId: 'starry-paddies', fadeInSec: 1.5 }])
 
@@ -162,7 +165,7 @@ describe('SomiApp records: the crate, the platter and the pop-up book', () => {
     const { user, soundEngine } = setup()
     soundEngine.deferPlay = true
     const platter = getPlatter()
-    const arm = () => document.querySelector<SVGGElement>('.bt-arm-swing')!.style.getPropertyValue('--arm')
+    const arm = () => getWorld().state.turntable.armDeg
 
     await user.click(platter)
     expect(platter).toHaveAttribute('data-status', 'loading')
@@ -173,14 +176,14 @@ describe('SomiApp records: the crate, the platter and the pop-up book', () => {
     act(() => {
       soundEngine.emit({ type: 'loading', trackId: 'cloud-forest', progress: 0.5 })
     })
-    expect(Number.parseFloat(arm())).toBeCloseTo(35 * 0.85 * 0.5, 1)
+    expect(arm()).toBeCloseTo(35 * 0.85 * 0.5, 1)
 
     act(() => {
       soundEngine.emit({ type: 'ready', trackId: 'cloud-forest' })
       soundEngine.emit({ type: 'playing', trackId: 'cloud-forest' })
     })
     expect(platter).toHaveAttribute('data-status', 'playing')
-    expect(arm()).toBe('35deg')
+    expect(arm()).toBe(35)
     expect(getBook()).toHaveAttribute('data-status', 'playing')
 
     // switching while deferred loads again, then a tap cancels cleanly back to idle

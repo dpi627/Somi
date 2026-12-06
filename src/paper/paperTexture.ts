@@ -1,4 +1,4 @@
-import { rng } from '../world/rng'
+import { rng } from './rng'
 
 /**
  * The paper fibre, drawn once at start-up into a transparent seamless tile (papercraft paper-ui §3): soft blotches,

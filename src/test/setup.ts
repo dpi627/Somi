@@ -13,10 +13,21 @@ vi.setSystemTime(new Date('2026-01-01T23:00:00'))
 // while fake timers are installed. Tests run the synthesis straight through.
 vi.mock('../audio/music/yieldToMain', () => ({ yieldToMain: () => Promise.resolve() }))
 
+// jsdom has no WebGL: the three.js desk world is replaced by a fake that records the WorldState it is given. The loader
+// answers synchronously (a thenable), so the world exists as soon as SomiApp has rendered.
+vi.mock('../scene3d/loadDeskWorld', async () => {
+  const { FakeDeskWorld } = await import('./fakes/fakeDeskWorld')
+  return {
+    loadDeskWorld: () => ({ then: (resolve: (factory: typeof FakeDeskWorld.factory) => void) => resolve(FakeDeskWorld.factory) }),
+  }
+})
+
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
+import { FakeDeskWorld } from './fakes/fakeDeskWorld'
 
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  FakeDeskWorld.instances = []
 })

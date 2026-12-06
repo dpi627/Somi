@@ -6,8 +6,8 @@ import App, { SomiApp } from './App'
 import { FakeAudioContext } from './test/fakes/fakeAudioContext'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
-import { getBook, getPlatter } from './test/somiQueries'
-import { COVER_OPEN_MS, COVER_REVEAL_MS } from './world/BookCover'
+import { COVER_OPEN_MS, COVER_REVEAL_MS } from './scene3d/timings'
+import { getBook, getPlatter, getWorld } from './test/somiQueries'
 
 describe('SomiApp tracer bullet', () => {
   it('keeps the default sound engine connected to the player through StrictMode effect cleanup', async () => {
@@ -46,7 +46,8 @@ describe('SomiApp tracer bullet', () => {
     expect(book).toHaveAttribute('data-status', 'idle')
     expect(book).toHaveAttribute('data-phase', 'standing')
     expect(book).toHaveAttribute('data-scene', 'cloud-forest')
-    expect(book.querySelector('[data-animal="bear"]')).toBeInTheDocument()
+    expect(book).toHaveAttribute('data-animal', 'bear')
+    expect(getWorld().state.book).toEqual({ sceneId: 'cloud-forest', phase: 'standing', turn: 1 })
 
     expect(container.innerHTML.toLowerCase()).not.toMatch(/#fff(fff)?\b|#000(000)?\b/)
   })
@@ -82,7 +83,7 @@ describe('SomiApp tracer bullet', () => {
     expect(getBook()).toHaveAttribute('data-status', 'playing')
     expect(screen.getByText('正在陪伴中 · 輕觸唱片暫停')).toBeInTheDocument()
     // the tonearm swings onto the record and paper sounds mark the gesture
-    expect(document.querySelector<SVGGElement>('.bt-arm-swing')?.style.getPropertyValue('--arm')).toBe('35deg')
+    expect(getWorld().state.turntable).toMatchObject({ armDeg: 35, spinning: true })
     expect(soundEngine.sfxCalls).toContain('arm')
 
     await user.click(platter)
@@ -90,7 +91,7 @@ describe('SomiApp tracer bullet', () => {
     expect(soundEngine.pauseCalls).toEqual([{ fadeOutSec: 1.5 }])
     expect(platter).toHaveAttribute('aria-pressed', 'false')
     expect(getBook()).toHaveAttribute('data-status', 'idle')
-    expect(document.querySelector<SVGGElement>('.bt-arm-swing')?.style.getPropertyValue('--arm')).toBe('0deg')
+    expect(getWorld().state.turntable).toMatchObject({ armDeg: 0, spinning: false })
     expect(screen.getByText('把唱片放上唱盤，輕觸唱片開始')).toBeInTheDocument()
   })
 

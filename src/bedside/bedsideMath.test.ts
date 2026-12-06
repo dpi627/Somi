@@ -86,6 +86,17 @@ describe('dropping a record on the platter', () => {
     expect(isOverTarget(target, 105, 105)).toBe(false)
   })
 
+  it('tests a platter seen at a slant against its ellipse, not a circle as wide as the record', () => {
+    // a 200 x 100 rect: the round platter seen from above at about 60°
+    const target = platter({ left: 0, top: 0, width: 200, height: 100 })
+    expect(isOverTarget(target, 100, 50)).toBe(true)
+    expect(isOverTarget(target, 100, -11)).toBe(true)
+    expect(isOverTarget(target, 100, -13)).toBe(false)
+    expect(isOverTarget(target, -11, 50)).toBe(true)
+    // a circle of the rect's width would reach 50 px above it; the ellipse does not
+    expect(isOverTarget(target, 100, -40)).toBe(false)
+  })
+
   it('never counts a drop on a missing or unlaid-out platter', () => {
     expect(isOverTarget(null, 0, 0)).toBe(false)
     expect(isOverTarget(platter({}), 0, 0)).toBe(false)

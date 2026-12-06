@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import { FakeDeskWorld } from './fakes/fakeDeskWorld'
 
 /** The record on the platter: the play / pause control. Its name says what a tap will do. */
 export function getPlatter(): HTMLElement {
@@ -15,4 +16,9 @@ export function getBook(): HTMLElement {
   const book = document.querySelector<HTMLElement>('.pc-book')
   if (!book) throw new Error('pop-up book not rendered')
   return book
+}
+
+/** The desk world SomiApp is drawing into (a FakeDeskWorld in tests): its `state` is what the 3D scene shows. */
+export function getWorld(): FakeDeskWorld {
+  return FakeDeskWorld.latest()
 }

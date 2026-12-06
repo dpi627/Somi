@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useMediaSessionBridge } from './audio/mediaSessionBridge'
 import { arcLengthForTimer } from './audio/music/sleepArc'
 import type { SoundEngine } from './audio/soundEngine'
@@ -18,10 +18,14 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useSleepTimer } from './hooks/useSleepTimer'
 import { useZenMode } from './hooks/useZenMode'
-import { PaperDefs } from './paper/PaperDefs'
 import { installPaperFibre } from './paper/paperTexture'
-import { terrazzoTileUrl } from './paper/terrazzo'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
+import type { CoverPhase, CoverStir, DeskWorld, DeskWorldFactory, RecordDragState } from './scene3d/contract'
+import { DeskCanvas, type WorldAvailability } from './scene3d/DeskCanvas'
+import { useAnimalReveal } from './scene3d/useAnimalReveal'
+import { useHotspotPlacement } from './scene3d/useHotspotPlacement'
+import { useSpreadTurn } from './scene3d/useSpreadTurn'
+import { deriveWorldState } from './scene3d/worldState'
 import { loadPreferences, savePreferences } from './storage/preferences'
 import {
   DEFAULT_PREFERENCES,
@@ -42,6 +46,8 @@ export interface SomiAppProps {
   initialActivePanel?: ActivePanel
   /** Start on the closed book: the opening ritual. The bare app (and its tests) starts with the book already open. */
   showCover?: boolean
+  /** The 3D desk world; by default the three.js world is loaded on demand. */
+  deskWorld?: DeskWorldFactory
 }
 
 function usesMobileLayout(): boolean {
@@ -49,14 +55,17 @@ function usesMobileLayout(): boolean {
     (window.innerHeight <= 480 && window.matchMedia?.('(pointer: coarse)').matches === true)
 }
 
+/** DEV only: `?hotspots` outlines every hotspot, to check them against the 3D objects. */
+const DEBUG_HOTSPOTS = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('hotspots')
+
 const WORLD_MODE: WorldMode = 'night'
-const TERRAZZO_URL = terrazzoTileUrl()
 
 export function SomiApp({
   soundEngine,
   platform,
   initialActivePanel = 'none',
   showCover = false,
+  deskWorld,
 }: SomiAppProps) {
   const ownedEngineRef = useRef<SoundEngine | null>(null)
   const defaultPlatformRef = useRef<PlatformAdapter | null>(null)
@@ -84,8 +93,14 @@ export function SomiApp({
   const [bookOpen, setBookOpen] = useState(!showCover)
   const [coverPresent, setCoverPresent] = useState(showCover)
   const [dropReady, setDropReady] = useState(false)
+  const [recordDrag, setRecordDrag] = useState<RecordDragState | null>(null)
+  const [coverState, setCoverState] = useState<{ opening: boolean; stir: CoverStir }>({ opening: false, stir: null })
   const [pageHidden, setPageHidden] = useState(false)
+  const [worldAvailability, setWorldAvailability] = useState<WorldAvailability>('loading')
   const platterRef = useRef<HTMLButtonElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const worldRef = useRef<DeskWorld | null>(null)
+  const placeHotspots = useHotspotPlacement(rootRef)
 
   useEffect(() => {
     installPaperFibre()
@@ -398,8 +413,59 @@ export function SomiApp({
     engine.playSfx('open')
   }, [engine])
 
-  // The spread rises as the camera dives into the opened cover, not hidden behind it
+  // The scene rises as the cover stands open, not hidden behind it
   const handleRevealCover = useCallback(() => setBookOpen(true), [])
+
+  const spread = useSpreadTurn({ trackId, opened: bookOpen, reducedMotion })
+  const { reveal, hold: holdAnimal, release: releaseAnimal } = useAnimalReveal()
+  const pickAt = useCallback((x: number, y: number) => worldRef.current?.pick(x, y) ?? null, [])
+  const coverPhase: CoverPhase = !coverPresent ? 'gone' : coverState.opening ? 'opening' : 'closed'
+
+  const worldState = useMemo(
+    () =>
+      deriveWorldState({
+        status,
+        reducedMotion,
+        pageHidden,
+        cover: { phase: coverPhase, stir: coverPresent ? coverState.stir : null },
+        book: spread,
+        reveal,
+        trackId,
+        loadingProgress,
+        volume: masterVolume,
+        muted,
+        dropReady,
+        drag: recordDrag,
+        timerMinutes,
+        remainingSeconds,
+        sleepComputer: sleepComputerOnEnd,
+        noiseType,
+        noiseLevel,
+        panel: activePanel,
+      }),
+    [
+      status,
+      reducedMotion,
+      pageHidden,
+      coverPhase,
+      coverPresent,
+      coverState.stir,
+      spread,
+      reveal,
+      trackId,
+      loadingProgress,
+      masterVolume,
+      muted,
+      dropReady,
+      recordDrag,
+      timerMinutes,
+      remainingSeconds,
+      sleepComputerOnEnd,
+      noiseType,
+      noiseLevel,
+      activePanel,
+    ],
+  )
 
   const overlayPlacement = isMobile ? 'sheet' : 'popover'
   const modalOpen = activePanel === 'about' || (isMobile && activePanel !== 'none')
@@ -408,7 +474,10 @@ export function SomiApp({
 
   return (
     <div
+      ref={rootRef}
       data-world-mode={WORLD_MODE}
+      data-world={worldAvailability}
+      data-debug-hotspots={DEBUG_HOTSPOTS ? 'true' : undefined}
       data-theme-track={trackId}
       data-active-panel={activePanel}
       data-desktop-shell={activePlatform.isDesktop ? 'true' : 'false'}
@@ -420,51 +489,53 @@ export function SomiApp({
       className="somi-app"
       style={{ '--somi-accent': activeTrack.accent } as CSSProperties}
     >
-      <PaperDefs />
-      <div className="somi-tabletop" aria-hidden="true" style={{ '--terrazzo': TERRAZZO_URL } as CSSProperties} />
+      <DeskCanvas
+        factory={deskWorld}
+        state={worldState}
+        worldRef={worldRef}
+        onAvailability={setWorldAvailability}
+        onLayout={placeHotspots}
+      />
       <div className="somi-room" inert={modalOpen || coverPresent}>
         <header className="somi-header" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
           <div data-testid="top-breathing-space" className="somi-window-space">
             <FramelessHeader platform={activePlatform} />
           </div>
-          <div className="somi-header-row">
-            <span className="somi-brand">{BRAND_NAME}</span>
-            <p className="somi-greeting">{greeting}</p>
+          <div className="sr-only">
+            <span>{BRAND_NAME}</span>
+            <p>{greeting}</p>
           </div>
         </header>
 
         <main className="somi-main">
           <PopupBook
-            trackId={trackId}
             status={status}
-            opened={bookOpen}
-            reducedMotion={reducedMotion}
+            sceneId={spread.sceneId}
+            phase={spread.phase}
+            reveal={reveal}
+            pickAt={pickAt}
             onSwipePrev={() => cycleTrack(-1)}
             onSwipeNext={() => cycleTrack(1)}
+            onHoldAnimal={holdAnimal}
+            onReleaseAnimal={releaseAnimal}
           />
 
-          <section className="somi-label" aria-live="polite" aria-atomic="true" data-dim={isDimmed ? 'true' : undefined}>
-            <h1 className="somi-track-title">{activeTrack.title}</h1>
-            <p className="somi-track-meta">
+          {/* Nothing is printed on the desk: what a sighted reader learns from the scene is spoken here */}
+          <section className="somi-label sr-only" aria-live="polite" aria-atomic="true">
+            <h1>{activeTrack.title}</h1>
+            <p>
               {activeTrack.subtitle} · {activeTrack.animal} · {activeTrack.habitat}
             </p>
-            <p className="somi-hint">{status === 'completed' ? GOODNIGHT_COPY.title : hint}</p>
-            {status === 'completed' && <p className="somi-hint-detail">{GOODNIGHT_COPY.subtitle}</p>}
-            {status === 'idle' && <p className="somi-hint-detail">{SWIPE_HINT}</p>}
+            <p>{status === 'completed' ? GOODNIGHT_COPY.title : hint}</p>
+            {status === 'completed' && <p>{GOODNIGHT_COPY.subtitle}</p>}
+            {status === 'idle' && <p>{SWIPE_HINT}</p>}
           </section>
 
           <div className="somi-desk" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
-            <RetroFan
-              noiseType={noiseType}
-              noiseLevel={noiseLevel}
-              running={isPlaying}
-              open={activePanel === 'noise'}
-              onToggle={() => togglePanel('noise')}
-            />
+            <RetroFan noiseType={noiseType} open={activePanel === 'noise'} onToggle={() => togglePanel('noise')} />
             <Turntable
               track={activeTrack}
               status={status}
-              loadingProgress={loadingProgress}
               volume={masterVolume}
               muted={muted}
               dropReady={dropReady}
@@ -494,6 +565,7 @@ export function SomiApp({
             onSelect={handleSelectTrack}
             onDrop={handleDropRecord}
             onDragOverTarget={setDropReady}
+            onDragChange={setRecordDrag}
           />
           <NightOwl open={activePanel === 'about'} dim={isDimmed} onToggle={() => togglePanel('about')} />
         </footer>
@@ -527,6 +599,7 @@ export function SomiApp({
           onOpen={handleOpenCover}
           onReveal={handleRevealCover}
           onGone={() => setCoverPresent(false)}
+          onStateChange={setCoverState}
         />
       )}
     </div>

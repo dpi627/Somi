@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
-import { PAGE_FOLD_MS } from './world/PopupBook'
-import { getBook, getPlatter, getSleeve } from './test/somiQueries'
+import { PAGE_FOLD_MS } from './scene3d/timings'
+import { getBook, getPlatter, getSleeve, getWorld } from './test/somiQueries'
 
 function setDocumentVisibility(state: 'visible' | 'hidden'): void {
   Object.defineProperty(document, 'visibilityState', {
@@ -438,17 +438,9 @@ describe('SomiApp Zen Mode, keyboard shortcuts, visibility battery saving, and r
     expect(getBook()).toHaveAttribute('data-phase', 'folding')
   })
 
-  it('stands the spread up far to near, each layer on its own hinge, and still dims the room to 0.12 in Zen', async () => {
+  it('dims the room to 0.12 in Zen and puts the desk lamp out, leaving the book alight', async () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     render(<SomiApp soundEngine={new FakeSoundEngine()} platform={new FakePlatformAdapter(false)} />)
-
-    const layers = Array.from(getBook().querySelectorAll<HTMLElement>('.pc-layer'))
-    expect(layers.length).toBeGreaterThanOrEqual(4)
-    // --i staggers the rise from the back of the book forward
-    expect(layers.map((layer) => layer.style.getPropertyValue('--i'))).toEqual(layers.map((_, i) => String(i)))
-    for (const layer of layers) {
-      expect(layer.style.getPropertyValue('--hinge')).toMatch(/^\d+(\.\d+)?%$/)
-    }
 
     const header = screen.getByRole('banner')
     const dock = screen.getByRole('contentinfo')
@@ -461,5 +453,7 @@ describe('SomiApp Zen Mode, keyboard shortcuts, visibility battery saving, and r
     })
     expect(header.style.opacity).toBe('0.12')
     expect(dock.style.opacity).toBe('0.12')
+    expect(getWorld().state.lamp.on).toBe(false)
+    expect(getWorld().state.status).toBe('zen')
   })
 })

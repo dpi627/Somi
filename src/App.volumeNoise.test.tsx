@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
-import { getPlatter } from './test/somiQueries'
+import { knobAngle } from './hooks/useRotaryKnob'
+import { getPlatter, getWorld } from './test/somiQueries'
 
 describe('SomiApp master volume & ambient noise controls', () => {
   it('renders a mute toggle and master volume slider that updates SoundEngine without pure white', () => {
@@ -73,8 +74,9 @@ describe('SomiApp master volume & ambient noise controls', () => {
     render(<SomiApp soundEngine={soundEngine} platform={new FakePlatformAdapter(false)} />)
 
     const knob = document.querySelector<HTMLElement>('.bt-knob')!
-    const cap = () => knob.querySelector<SVGGElement>('.bt-knob-cap')!.style.transform
-    expect(cap()).toBe('rotate(40.5deg)') // 65% of a 270° sweep starting at -135°
+    // the desk world turns the knob's cap from the volume it is given
+    const cap = () => knobAngle(getWorld().state.turntable.volume)
+    expect(cap()).toBeCloseTo(40.5, 6) // 65% of a 270° sweep starting at -135°
 
     // dragging 32px up is a fifth of the knob's 160px travel: +20%
     fireEvent.pointerDown(knob, { isPrimary: true, clientX: 50, clientY: 300, pointerId: 1, button: 0 })
@@ -86,7 +88,7 @@ describe('SomiApp master volume & ambient noise controls', () => {
     expect(soundEngine.masterVolume).toBe(1)
     fireEvent.pointerUp(knob, { clientX: 150, clientY: 200, pointerId: 1 })
     expect(knob).not.toHaveAttribute('data-turning')
-    expect(cap()).toBe('rotate(135deg)')
+    expect(cap()).toBe(135)
     expect(screen.getByRole('slider', { name: '主音量' })).toHaveValue('100')
 
     // a new drag starts from where the knob was left; down and left turn it down

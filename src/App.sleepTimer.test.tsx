@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
-import { getBook, getPlatter } from './test/somiQueries'
+import { getBook, getPlatter, getWorld } from './test/somiQueries'
 
 describe('SomiApp sleep timer', () => {
   it('displays default 30:00 tabular trigger button, opens timer panel with preset options, updates selection to 15 分 and 無限, and closes cleanly', async () => {
@@ -230,8 +230,8 @@ describe('SomiApp sleep timer', () => {
     expect(platter).toHaveAttribute('aria-pressed', 'false')
     // the sleeper is tucked in and a sky lantern rises over the spread; the coil has burnt out
     expect(getBook()).toHaveAttribute('data-status', 'completed')
-    expect(getBook().querySelector('.pc-lantern-goodnight')).toBeInTheDocument()
-    expect(document.querySelector('.bt-ember-glow')).not.toBeInTheDocument()
+    expect(getWorld().state.status).toBe('completed')
+    expect(getWorld().state.coil).toMatchObject({ burnFraction: 1, lit: false })
     expect(screen.getByText('晚安，夜深了')).toBeInTheDocument()
     expect(screen.getByText('願這段靜謐陪伴你安穩入眠 · 輕觸唱片可再次開始')).toBeInTheDocument()
     expect(trigger).toHaveTextContent('15:00')

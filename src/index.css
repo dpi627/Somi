@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "./paper/tokens.css";
-@import "./world/world.css";
-@import "./bedside/bedside.css";
+@import "./scene3d/hotspots.css";
 @import "./components/sheets.css";
 
 @layer base {
@@ -36,64 +35,15 @@
   color: rgb(43 29 23 / 0.8);
 }
 
-.pc-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-}
-
-/* ── The room: a phone-first column; on a desk-sized screen, a 440 px column centred over the desk ── */
+/* ── The room: the desk world fills the window; the room above it only holds hotspots and spoken text ── */
 
 .somi-app {
-  --room-w: min(100vw, 440px);
-  --header-h: calc(3.5rem + env(safe-area-inset-top, 0px));
-  --chrome: 29.5rem; /* header + label + desk + crate, the height the book must leave free */
-  --book-w: min(calc(var(--room-w) - 1.5rem), calc((100svh - var(--chrome)) * 1.125));
-  --book-h: calc(var(--book-w) * 0.8889);
   position: relative;
   isolation: isolate;
   min-block-size: 100svh;
   min-block-size: 100dvh;
-  overflow-x: clip;
-  background:
-    radial-gradient(ellipse 80% 50% at 30% 0%, rgb(42 56 96 / 0.55), transparent 70%),
-    var(--surround);
-}
-
-.somi-app[data-desktop-shell='true'] {
-  --header-h: calc(5.75rem + env(safe-area-inset-top, 0px));
-}
-
-/* The terrazzo tabletop: it runs under the book's foot, the label, the turntable and the crate */
-.somi-tabletop {
-  position: absolute;
-  z-index: 0;
-  inset-inline: 0;
-  inset-block-end: 0;
-  inset-block-start: calc(var(--header-h) + var(--book-h) * 0.86);
-  background:
-    radial-gradient(ellipse 70% 55% at 88% 92%, rgb(242 181 94 / 0.16), transparent 70%),
-    radial-gradient(ellipse 90% 60% at 20% 0%, rgb(200 214 255 / 0.08), transparent 70%),
-    linear-gradient(rgb(21 26 46 / 0.35), rgb(21 26 46 / 0.1) 30%, rgb(21 26 46 / 0.25)),
-    var(--terrazzo, none) 0 0 / 72px 72px,
-    #3e4b5c;
-  box-shadow: inset 0 3px 0 rgb(246 236 214 / 0.12), inset 0 -40px 60px rgb(18 23 53 / 0.5);
-  transition: filter 1.4s ease;
-}
-
-.somi-tabletop::before {
-  /* the desk's far edge: a thin lit lip and the drop to the wall */
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: -6px;
-  block-size: 6px;
-  background: linear-gradient(#2b3646, #1c2434);
-}
-
-.somi-app[data-player-status='zen'] .somi-tabletop {
-  filter: brightness(0.45) saturate(0.7);
+  overflow: clip;
+  background: var(--surround);
 }
 
 .somi-room {
@@ -101,34 +51,25 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  inline-size: var(--room-w);
   min-block-size: 100svh;
   min-block-size: 100dvh;
-  margin-inline: auto;
   padding-block-end: env(safe-area-inset-bottom, 0px);
 }
 
 .somi-header,
 .somi-desk,
-.somi-footer,
-.somi-label {
+.somi-footer {
   transition: opacity 0.6s ease;
 }
 
 .somi-header[data-dim],
 .somi-desk[data-dim],
-.somi-footer[data-dim],
-.somi-label[data-dim] {
+.somi-footer[data-dim] {
   transition-duration: 1.4s;
-}
-
-.somi-label[data-dim] {
-  opacity: 0.35;
 }
 
 .somi-header {
   padding-block-start: env(safe-area-inset-top, 0px);
-  padding-inline: 1rem;
 }
 
 .somi-window-space {
@@ -141,140 +82,23 @@
   display: block;
 }
 
-.somi-header-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  min-block-size: 3.5rem;
-  padding-block: 0.6rem 0.4rem;
-}
-
-.somi-brand {
-  flex: none;
-  font-size: 1.35rem;
-  font-style: italic;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--page);
-}
-
-.somi-greeting {
-  min-inline-size: 0;
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.4;
-  color: var(--text-soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .somi-main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  align-items: center;
   min-block-size: 0;
 }
 
-/* The paper label lying on the desk in front of the book */
-.somi-label {
-  position: relative;
-  inline-size: min(calc(100% - 2rem), 22rem);
-  margin-block: -0.4rem 0.4rem;
-  padding: 0.55rem 0.9rem 0.6rem;
-  text-align: center;
-  color: var(--ink);
-  background: var(--paper-fibre, none) 0 0 / 256px, var(--page);
-  border-radius: 3px 5px 4px 6px;
-  box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), var(--cast);
-  transform: rotate(-0.6deg);
-}
-
-.somi-label::before {
-  /* a strip of washi-like tape holding the label down */
-  content: '';
-  position: absolute;
-  inset-block-start: -7px;
-  inset-inline-start: calc(50% - 1.6rem);
-  inline-size: 3.2rem;
-  block-size: 14px;
-  background: rgb(180 82 74 / 0.55);
-  transform: rotate(2deg);
-}
-
-.somi-track-title {
-  margin: 0;
-  font-size: 1.3rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.25;
-}
-
-.somi-track-meta {
-  margin: 0.1rem 0 0;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  color: rgb(43 29 23 / 0.8);
-}
-
-.somi-hint {
-  margin: 0.35rem 0 0;
-  font-size: 0.82rem;
-  line-height: 1.45;
-  color: rgb(43 29 23 / 0.86);
-}
-
-.somi-hint-detail {
-  margin: 0.1rem 0 0;
-  font-size: 0.72rem;
-  color: rgb(43 29 23 / 0.8);
-}
-
-.somi-desk {
-  display: grid;
-  grid-template-columns: minmax(3.4rem, 1fr) minmax(0, 17rem) minmax(3.4rem, 1fr);
-  align-items: end;
-  gap: 0.25rem;
-  inline-size: 100%;
-  padding-inline: 0.5rem;
-  margin-block-start: auto;
-}
-
-.somi-footer {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 0.25rem;
-  padding: 0.4rem 0.75rem 0.6rem;
+/* The way in covers the whole window, so any movement over it counts as someone reaching for the book */
+.somi-cover {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
 }
 
 :where(.somi-room, .somi-cover) :focus-visible {
   outline: 2px dashed var(--page);
   outline-offset: 3px;
-}
-
-/* A short phone: the label tightens and the book gives way first */
-@media (max-height: 700px) {
-  .somi-app {
-    --chrome: 27rem;
-  }
-
-  .somi-track-meta,
-  .somi-hint-detail {
-    display: none;
-  }
-}
-
-@media (min-width: 768px) {
-  .somi-app {
-    --chrome: 30.5rem;
-  }
-
-  .somi-room {
-    padding-block-start: 0.5rem;
-  }
 }
 
 /* Motion rests while the page is hidden, and under reduced motion (the hook mirrors the media query) */

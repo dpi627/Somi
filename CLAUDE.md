@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Somi：紙雕立體書風格的台灣夜晚入睡陪伴 Web App（React 19 + Vite + TypeScript + Tailwind v4，部署到 GitHub Pages）。所有音樂都以 Web Audio 即時合成，不使用任何音檔。
 
-文件權威順序：產品定位看 `PRODUCT.md`，視覺與互動規格看 `doc/DESIGN.md`，現行功能的規格與工單在 `.scratch/papercraft-night-world/`。`doc/spec.md` 與 `doc/design/` 是第一版「呼吸光球」MVP 的產物，與上述文件衝突時以上述文件為準。
+文件權威順序：產品定位看 `PRODUCT.md`，視覺與互動規格看 `doc/DESIGN.md`，現行功能的規格與工單在 `.scratch/three-desk-world/`（three.js 紙藝桌面，表現層）與 `.scratch/papercraft-night-world/`（行為面：音樂、計時、偏好、快捷鍵）。`doc/spec.md` 與 `doc/design/` 是第一版「呼吸光球」MVP 的產物，與上述文件衝突時以上述文件為準。
 
 ## 指令
 
