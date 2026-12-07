@@ -1,0 +1,135 @@
+/*
+ * The desk is drawn by the three.js world on .somi-stage; everything you can touch is a transparent hotspot laid over
+ * its 3D object (useHotspotPlacement writes left/top/width/height). Nothing is printed on screen: the focus ring is
+ * the only mark a hotspot ever makes. Without WebGL the hotspots fall back to plain paper chips in the room's flow.
+ */
+
+.somi-stage {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background: var(--surround);
+}
+
+.somi-hotspot {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Swiped surfaces keep vertical scrolling for the browser; the knob and a dragged sleeve take every move */
+.pc-book,
+.bt-platter {
+  touch-action: pan-y;
+}
+
+.bt-knob,
+.bt-sleeve {
+  touch-action: none;
+}
+
+.bt-knob {
+  position: relative;
+}
+
+.bt-knob-input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bt-knob:has(.bt-knob-input:focus-visible) {
+  outline: 2px dashed var(--page);
+  outline-offset: 4px;
+}
+
+/* ── The world is drawing: hotspots sit over their objects ── */
+
+.somi-app[data-world='ready'] .somi-hotspot {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  border-radius: 14px;
+}
+
+.somi-app[data-world='ready'] .somi-hotspot:not([data-placed]),
+.somi-app[data-world='loading'] .somi-hotspot {
+  visibility: hidden;
+}
+
+.somi-app[data-world='ready'] .bt-platter {
+  border-radius: 50%;
+}
+
+/* DEV: ?hotspots outlines every hotspot over its object */
+.somi-app[data-debug-hotspots] .somi-hotspot {
+  outline: 1px solid rgb(242 181 94 / 0.85);
+  background: rgb(242 181 94 / 0.1);
+}
+
+/* ── No WebGL: paper chips, named by their accessible names ── */
+
+.somi-app[data-world='unavailable'] .somi-room {
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.somi-app[data-world='unavailable'] :is(.somi-desk, .bt-sleeves, .somi-footer, .bt-turntable) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.somi-app[data-world='unavailable'] .somi-hotspot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: var(--page);
+  border-radius: 3px 5px 4px 6px;
+  box-shadow: var(--cut), var(--contact);
+}
+
+.somi-app[data-world='unavailable'] .somi-hotspot[aria-label]::after {
+  content: attr(aria-label);
+}
+
+.somi-app[data-world='unavailable'] .somi-hotspot[aria-pressed='true'] {
+  background: var(--light);
+}
+
+.somi-app[data-world='unavailable'] .pc-book {
+  display: block;
+  inline-size: min(100%, 26rem);
+  block-size: 30svh;
+  margin-inline: auto;
+  background: var(--page-2);
+}
+
+.somi-app[data-world='unavailable'] .bt-knob-input {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.somi-app[data-world='unavailable'] .somi-cover {
+  display: grid;
+  place-items: center;
+}
