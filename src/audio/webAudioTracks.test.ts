@@ -115,7 +115,8 @@ describe('WebAudioSoundEngine five composed sleep records & crossfade', () => {
   })
 
   it('performs 1.5s crossfade gain ramps on switchTrack and disposes all previous tracks even on rapid switches', async () => {
-    const fakeCtx = new FakeAudioContext()
+    // three real tracks are synthesised here; the low rate keeps it inside the default timeout (ramps are rate-independent)
+    const fakeCtx = new FakeAudioContext(8000)
     const engine = new WebAudioSoundEngine({
       createAudioContext: () => fakeCtx,
     })
