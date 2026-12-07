@@ -142,6 +142,25 @@ export function crossCard(
   },
 ): THREE.Group & { userData: { follow: (p: number) => void } }
 
+/** Walls folded round a footprint ([x, z] points, the first edge the front wall), with a flat lid, a pyramid or none. */
+export function prismFold(
+  footprint: Array<[number, number]>,
+  options?: {
+    h?: number
+    roof?: 'flat' | 'pyramid' | 'none'
+    roofH?: number
+    paper?: PaperTextures
+    seed?: number
+    thickness?: number
+    edgeWidth?: number
+    paints?: { wall?: Paint | Paint[]; roof?: Paint | Paint[] }
+    holes?: Record<number, Outline[]>
+    rimLight?: [number, number]
+    print?: { pxPerUnit?: number; effects?: number }
+    center?: boolean
+  },
+): THREE.Group & { userData: { follow: (p: number) => void; top?: THREE.Group } }
+
 export function extrudedLayerStack(
   shapeOrPts: THREE.Shape | Outline,
   options?: {
@@ -242,6 +261,12 @@ export class PaperPost {
   bandScale?: number
   magnify?: number
   readonly rtScene: THREE.WebGLRenderTarget & { depthTexture: THREE.DepthTexture }
+  /** The depth-of-field pass. Its uniforms (uDof, uDof2, uKD, uRes, uNear, uFar, tDepth) hold the last frame's
+   *  focus once render() has run: a later pass can share them to blur the way the lens does. */
+  readonly dof: THREE.ShaderMaterial & {
+    uniforms: Record<'uDof' | 'uDof2', { value: THREE.Vector4 }> &
+      Record<'uKD' | 'uNear' | 'uFar', { value: number }> & { uRes: { value: THREE.Vector2 }; tDepth: { value: THREE.DepthTexture } }
+  }
   readonly H: number
   readonly S: number
   apply(): void

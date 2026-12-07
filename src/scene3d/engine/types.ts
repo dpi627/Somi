@@ -8,12 +8,17 @@ export interface Kit {
   readonly renderer: THREE.WebGLRenderer
   readonly scene: THREE.Scene
   readonly paper: PaperTextures
+  /** The desk camera (parts that follow the pointer through the room unproject with it). */
+  readonly camera: THREE.PerspectiveCamera
 }
 
 /** The points whose screen bounds become a hotspot, in `object`'s local space. */
 export interface HotspotHull {
   readonly object: THREE.Object3D
   readonly points: readonly THREE.Vector3[]
+  /** World units taken off the hull's camera distance when hotspots are stacked: a small thing lying in front of a big
+   *  one (the ribbon before the book, whose near corner is closer to the lens) still takes the tap. */
+  readonly nearer?: number
 }
 
 /**

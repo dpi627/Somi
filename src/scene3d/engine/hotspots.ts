@@ -30,7 +30,7 @@ export function projectHull(hull: HotspotHull, camera: THREE.PerspectiveCamera, 
   const right = canvasRect.left + ((x1 + 1) / 2) * w
   const top = canvasRect.top + ((1 - y1) / 2) * h
   const bottom = canvasRect.top + ((1 - y0) / 2) * h
-  return { left, top, width: right - left, height: bottom - top, depth: nearest }
+  return { left, top, width: right - left, height: bottom - top, depth: Math.max(0, nearest - (hull.nearer ?? 0)) }
 }
 
 /** True when the two sets differ by more than half a pixel anywhere, or name different hotspots. */

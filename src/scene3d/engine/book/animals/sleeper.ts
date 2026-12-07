@@ -52,7 +52,8 @@ const BLANKET_Z = 0.16
 /** A layer's offset from the body, closed in as the card folds flat (just clear of the body's faces at 0). */
 const collapse = (z: number, k: number) => Math.sign(z) * (0.07 + (Math.abs(z) - 0.07) * k)
 
-function lidPiece(r: number, coat: string, lash: string): Piece {
+/** An eyelid: a disc of the coat hanging from its top edge, its lash line printed along the bottom (the owl lamp uses it too). */
+export function lidPiece(r: number, coat: string, lash: string): Piece {
   // a disc hanging from its top edge, its lash line printed along the bottom
   return drawnPiece(
     (g, ink) => {

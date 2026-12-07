@@ -26,6 +26,7 @@ export const COVER_COPY = {
   subtitle: '福爾摩沙的夜',
   hint: '輕觸書封，翻開今晚',
   openLabel: '翻開 Somi 紙雕夜',
+  closeLabel: '拉書籤闔上書本，回到封面',
 } as const
 
 /** The accessible name of the record on the platter: what tapping it will do now. */

@@ -3,7 +3,7 @@
 import type { ActivePanel, AppStatus, NoiseType, TrackId } from '../types/somi'
 
 /** Every 3D object a reader can reach has a transparent DOM hotspot laid over its projection on screen. */
-export type HotspotId = 'cover' | 'book' | 'platter' | 'knob' | 'mute' | 'coil' | 'fan' | 'owl' | `sleeve:${TrackId}`
+export type HotspotId = 'cover' | 'book' | 'ribbon' | 'platter' | 'knob' | 'mute' | 'coil' | 'fan' | 'owl' | `sleeve:${TrackId}`
 
 /** A rectangle in viewport CSS pixels. */
 export interface ScreenRect {
@@ -24,10 +24,10 @@ export type BookPhase = 'closed' | 'folding' | 'standing'
 /** Which way the last page turn went: forward (+1, next record) or back (-1). */
 export type TurnDirection = 1 | -1
 
-/** The paper tag beside a pressed animal: held while the finger stays down, then fading out. */
+/** The paper tag beside a tapped animal: shown until the next tap on it, then fading out. */
 export interface RevealState {
   readonly trackId: TrackId
-  readonly phase: 'held' | 'fading'
+  readonly phase: 'shown' | 'fading'
 }
 
 /** A record lifted out of the crate and carried by the pointer. */
@@ -44,7 +44,8 @@ export interface WorldState {
   readonly reducedMotion: boolean
   /** `still` while the page is hidden: the render loop stops (the music does not). */
   readonly motion: 'live' | 'still'
-  readonly cover: { readonly phase: CoverPhase; readonly stir: CoverStir }
+  /** `pressed`: a finger is down on the shut book; it glows and lifts a crack, about to open. */
+  readonly cover: { readonly phase: CoverPhase; readonly stir: CoverStir; readonly pressed: boolean }
   readonly book: {
     /** The scene the spread shows now (it changes half-way through a page turn). */
     readonly sceneId: TrackId

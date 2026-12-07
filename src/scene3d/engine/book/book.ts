@@ -4,13 +4,17 @@ import type { TrackId } from '../../../types/somi'
 import type { HotspotId, TurnDirection, WorldState } from '../../contract'
 import { PAGE } from '../../scenes/layouts'
 import { COVER_TURN_MS, PAGE_TURN_MS, STIR_MS } from '../../timings'
-import { BOOK_BOARD, type DeskLayout } from '../deskLayout'
+import { BOOK_BOARD, COVER_FIGURE, RIBBON, type DeskLayout } from '../deskLayout'
+import { lyingCard } from '../desk/deskKit'
 import { greyBox, greyMaterial } from '../greybox'
 import { EDGE, LIGHT, PAGE as PAGE_COLOR } from '../palette'
-import { boxCorners, type HotspotHull, type Kit, type Part } from '../types'
+import { boxCorners, disposeTree, type HotspotHull, type Kit, type Part } from '../types'
+import { coverPrint, ribbonPrint } from './coverArt'
 import { createRevealTag } from './revealTag'
 import { buildScene } from './scenes'
+import { printedSheet } from './scenes/kit'
 import type { SceneCards } from './sceneCards'
+import { createSomi } from './somi'
 
 const { overhang: OVERHANG, thickness: BOARD } = BOOK_BOARD
 const COVER_CLOTH = '#2f4372'
@@ -19,10 +23,14 @@ const COVER_OPEN = 100
 /** A turning leaf stops just in front of the cover. */
 const LEAF_OPEN = 98
 const PEEK = 12
+/** Held down, the cover lifts further than a stir and trembles there, light pouring out: about to open. */
+const PRESS = 19
 /** Heights above the desk: the lower page's top, the turning leaf's fold, the cover's fold. */
 const PAGE_Y = BOARD
 const LEAF_Y = BOARD + 0.16
 const COVER_Y = BOARD + 0.24
+/** The warm light inside a shut book, shown on its pages through the crack while the cover is lifted. */
+const INNER_LIGHT = new THREE.Color('#ffb46a')
 
 const rad = THREE.MathUtils.degToRad
 const smootherstep = (x: number) => {
@@ -38,7 +46,8 @@ interface Turn {
 }
 
 export interface BookPart extends Part {
-  /** 0..1: how much warm light the book gives off (a crack of it while the cover stirs, the full page once open). */
+  /** How much warm light the book gives off: a crack of it while the cover stirs, more (up to ~1.3) while it is held
+   *  down about to open, 1 for the open page. */
   readonly glowLevel: number
   /** The spread on the page now (null until it is printed). */
   readonly scene: SceneCards | null
@@ -91,6 +100,40 @@ export function createBook(kit: Kit, glow: THREE.PointLight): BookPart {
   skySheet.position.set(0, -0.004, PAGE.backHeight / 2)
   skySheet.receiveShadow = true
   coverPivot.add(skySheet)
+
+  // the cover's outside: printed cloth and gold, and Somi standing up from it while the book is shut
+  const coverW = W + OVERHANG * 2
+  const coverH = PAGE.backHeight + OVERHANG
+  const coverArt = printedSheet(kit, coverW, coverH, coverPrint(coverW, coverH, { x: COVER_FIGURE.x - 0.3, y: coverH - COVER_FIGURE.z + COVER_FIGURE.height * 0.62 }), 48)
+  const coverFace = new THREE.Mesh(new THREE.PlaneGeometry(coverW, coverH), coverArt)
+  coverFace.rotation.x = -Math.PI / 2
+  coverFace.position.set(0, BOARD + 0.004, coverH / 2)
+  coverFace.receiveShadow = true
+  coverPivot.add(coverFace)
+  const somi = createSomi(kit, COVER_FIGURE.height)
+  somi.root.position.set(COVER_FIGURE.x, BOARD + 0.01, COVER_FIGURE.z)
+  coverPivot.add(somi.root)
+
+  // the bookmark ribbon, trailing out from under the front edge onto the desk: pulling it closes the book
+  const zFront = D + OVERHANG - OVERHANG / 2
+  const ribbon = new THREE.Group()
+  ribbon.position.set(RIBBON.x, 0, zFront - 0.7)
+  ribbon.rotation.y = RIBBON.yaw
+  const tail = RIBBON.width * 0.55
+  const ribbonCard = lyingCard(
+    kit,
+    [
+      [-RIBBON.width / 2, 0.7],
+      [RIBBON.width / 2, 0.7],
+      [RIBBON.width / 2, -RIBBON.length],
+      [0, -RIBBON.length + tail],
+      [-RIBBON.width / 2, -RIBBON.length],
+    ],
+    ribbonPrint,
+    { ppu: 120, thickness: 0.03, edge: 0.02 },
+  )
+  ribbon.add(ribbonCard)
+  root.add(ribbon)
 
   // ---- the turning leaf: ground on top, sky underneath ----
   const leafPivot = new THREE.Group()
@@ -247,8 +290,18 @@ export function createBook(kit: Kit, glow: THREE.PointLight): BookPart {
   }
   const coverHull: HotspotHull = {
     object: root,
-    points: boxCorners(-W / 2 - OVERHANG, 0, -0.4, W / 2 + OVERHANG, COVER_Y + BOARD, D + OVERHANG, THREE.Vector3),
+    points: [
+      ...boxCorners(-W / 2 - OVERHANG, 0, -0.4, W / 2 + OVERHANG, COVER_Y + BOARD, D + OVERHANG, THREE.Vector3),
+      new THREE.Vector3(COVER_FIGURE.x, COVER_Y + BOARD + COVER_FIGURE.height, COVER_FIGURE.z),
+    ],
   }
+  const ribbonHull: HotspotHull = {
+    object: ribbon,
+    // the card is drawn along its y, which a lying card turns toward the reader: the free end is at +z
+    points: boxCorners(-RIBBON.width / 2, 0, 0.2, RIBBON.width / 2, 0.2, RIBBON.length, THREE.Vector3),
+    nearer: 12,
+  }
+  let pressed = false
 
   const part: BookPart = {
     root,
@@ -263,13 +316,17 @@ export function createBook(kit: Kit, glow: THREE.PointLight): BookPart {
     },
     place(layout: DeskLayout) {
       root.position.set(layout.book.x, 0, layout.book.z)
+      root.rotation.y = layout.book.yaw ?? 0
+      root.scale.setScalar(layout.bookScale)
     },
     apply(state: WorldState, prev: WorldState | null) {
       latest = state
       reduced = state.reducedMotion
       tag.apply(state.reveal, reduced)
+      somi.apply(state.cover, reduced)
       const open = state.cover.phase !== 'closed'
-      coverGoal = open ? COVER_OPEN : state.cover.stir ? PEEK : 0
+      pressed = !open && state.cover.pressed
+      coverGoal = open ? COVER_OPEN : pressed ? PRESS : state.cover.stir ? PEEK : 0
       if (state.cover.stir !== stirring) {
         stirring = state.cover.stir
         stirTime = 0
@@ -303,7 +360,10 @@ export function createBook(kit: Kit, glow: THREE.PointLight): BookPart {
         const step = speed * dt * Math.min(1, 0.2 + Math.abs(gap) / 25)
         coverAngle += Math.sign(gap) * Math.min(Math.abs(gap), step)
       }
-      coverPivot.rotation.x = -rad(coverAngle)
+      // held down, the lid trembles a little at its crack, as if something inside were pushing it
+      const tremble = pressed && !reduced ? 0.45 * Math.sin(t * 23) * Math.min(1, coverAngle / PRESS) : 0
+      coverPivot.rotation.x = -rad(coverAngle + tremble)
+      somi.tick(dt, t, coverAngle)
 
       if (!current && latest && (coverGoal > 0 || cache.has(latest.book.sceneId))) show(sceneFor(latest.book.sceneId))
       if (turn) {
@@ -323,8 +383,18 @@ export function createBook(kit: Kit, glow: THREE.PointLight): BookPart {
 
       // warm light from inside: a crack of it while the cover stirs, the open page's glow once it stands
       const open = coverAngle / COVER_OPEN
-      glowLevel = Math.max(Math.min(1, coverAngle / PEEK) * 0.55, open)
-      if (open < 0.2) glow.position.set(0, PAGE_Y + 0.5, D - 1.2)
+      const crack = Math.min(1, coverAngle / PEEK)
+      const swell = pressed ? 1.3 * (reduced ? 1 : 0.88 + 0.12 * Math.sin(t * 6)) : 0.6
+      glowLevel = Math.max(crack * swell, open)
+      // the pages themselves glow through the crack, and stop once the spread stands in the room's light
+      const inner = crack * swell * Math.max(0, 1 - open * 2.5)
+      for (const sheet of [lowerSheet, skySheet]) {
+        const material = sheet.material as THREE.MeshLambertMaterial
+        material.emissive.copy(INNER_LIGHT)
+        material.emissiveIntensity = 0.3 * inner
+      }
+      // at the crack's mouth, so the light spills out onto the desk in front of the book
+      if (open < 0.2) glow.position.set(0, PAGE_Y + 0.7, D + 0.4)
       // in front of the stage and above it, like a reading lamp: it lights the cards' faces, not just their tops
       else glow.position.set(0, 5.6, D + 3.2)
 
@@ -341,11 +411,17 @@ export function createBook(kit: Kit, glow: THREE.PointLight): BookPart {
     *hulls(state: WorldState): Iterable<readonly [HotspotId, HotspotHull]> {
       if (state.cover.phase !== 'gone') yield ['cover', coverHull]
       yield ['book', bookHull]
+      if (state.cover.phase === 'gone') yield ['ribbon', ribbonHull]
     },
     dispose() {
       disposed = true
       window.clearTimeout(printTimer)
       tag.dispose()
+      somi.dispose()
+      disposeTree(ribbon)
+      coverFace.geometry.dispose()
+      coverArt.map?.dispose()
+      coverArt.dispose()
       for (const scene of cache.values()) scene.dispose()
       cache.clear()
       leafGeometry.dispose()

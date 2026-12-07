@@ -1,16 +1,17 @@
 import * as THREE from 'three'
 import { PaperPost, paperTextures, setPrintScale } from '../../vendor/papercraft/paperkit-3d.js'
-import type { DeskWorld, DeskWorldFactory, HotspotId, HotspotRects, PickHit, ScreenRect } from '../contract'
+import type { DeskWorld, DeskWorldFactory, HotspotId, HotspotRects, PickHit, ScreenRect, WorldState } from '../contract'
 import { COVER_OPEN_MS } from '../timings'
+import { createBokeh } from './bokeh'
 import { createBook } from './book/book'
 import { blendView, fitView, type View } from './camera'
-import { bookExtent, layoutFor, type DeskLayout } from './deskLayout'
+import { COVER_FIGURE, bookCorners, bookToDesk, layoutFor, type DeskLayout, type Spot } from './deskLayout'
 import { createDesk } from './desk/desk'
 import { createMosquitoCoil } from './desk/mosquitoCoil'
 import { createOwlLamp } from './desk/owlLamp'
 import { createRecordCrate } from './desk/recordCrate'
 import { createRetroFan } from './desk/retroFan'
-import { createTurntable } from './desk/turntable'
+import { TURNTABLE_EXTENT, createTurntable } from './desk/turntable'
 import { projectHull, rectsChanged } from './hotspots'
 import { NIGHT_LENS, createMood } from './mood'
 import { NIGHT, STOCK } from './palette'
@@ -22,49 +23,56 @@ import { PAGE, SCENE_LAYOUTS } from '../scenes/layouts'
 // any edit under engine/ reloads the page instead of hot-updating.
 if (import.meta.hot) import.meta.hot.accept(() => location.reload())
 
+const toVectors = (points: ReadonlyArray<readonly [number, number, number]>) => points.map(([x, y, z]) => new THREE.Vector3(x, y, z))
+
+/** A desk object's box, turned with it: x0..x1 and z0..z1 in its own frame, h tall. */
+function footprint(spot: Spot, x0: number, x1: number, z0: number, z1: number, h: number): THREE.Vector3[] {
+  const yaw = spot.yaw ?? 0
+  const c = Math.cos(yaw)
+  const s = Math.sin(yaw)
+  return boxCorners(x0, 0, z0, x1, h, z1, THREE.Vector3).map((p) => p.set(spot.x + p.x * c + p.z * s, p.y, spot.z - p.x * s + p.z * c))
+}
+
 /** Every object that must be in frame, for the camera fit: the open book, and each desk object's footprint. */
 function framePoints(layout: DeskLayout): THREE.Vector3[] {
-  const b = bookExtent(layout)
-  const points = boxCorners(b.x0, 0, b.zBack, b.x1, b.top, b.zFront, THREE.Vector3)
-  const around = (spot: { x: number; z: number }, rx: number, rz: number, h: number) =>
-    points.push(...boxCorners(spot.x - rx, 0, spot.z - rz, spot.x + rx, h, spot.z + rz, THREE.Vector3))
-  around(layout.turntable, 5.2, 4.2, 2.4)
-  around(layout.crate, 6.4, 2, 5)
-  around(layout.coil, 2.6, 2.6, 1)
-  around(layout.fan, 2.3, 1.5, 6.8)
-  around(layout.owl, 1.7, 1.6, 4.4)
-  return points
+  return [
+    ...toVectors(bookCorners(layout, true)),
+    ...footprint(layout.turntable, ...TURNTABLE_EXTENT),
+    ...footprint(layout.crate, -6.4, 6.4, -2, 2, 5),
+    ...footprint(layout.coil, -2.6, 2.6, -2.6, 2.6, 1),
+    ...footprint(layout.fan, -2.3, 2.3, -1.5, 1.5, 6.8),
+    ...footprint(layout.owl, -1.7, 1.7, -1.6, 1.6, 4.4),
+  ]
 }
 
 /** The desk: the open book and everything you can touch, at the 45° the paper reads best from. */
 function deskView(layout: DeskLayout, aspect: number): View {
-  return fitView(
-    { points: framePoints(layout), pitchDeg: layout.pitchDeg, yawDeg: 0, fov16x9: layout.fov16x9, margin: layout.margin },
-    aspect,
-  )
+  return fitView({ points: framePoints(layout), pitchDeg: layout.pitchDeg, yawDeg: 0, fov16x9: layout.fov16x9, margin: layout.margin }, aspect)
 }
 
-/** The way in: closer and higher over the shut book, with a little of the desk around it. */
+/**
+ * The way in: closer and higher over the shut book and Somi asleep on it, from a little to one side, the way you come
+ * up to a desk; the nearest of the desk's things stand round the frame's edges, out of focus.
+ */
 function coverView(layout: DeskLayout, aspect: number): View {
-  const b = bookExtent(layout)
   const portrait = layout.kind !== 'landscape'
   return fitView(
     {
-      points: boxCorners(b.x0, 0, layout.book.z - 0.4, b.x1, 1.4, b.zFront, THREE.Vector3),
-      pitchDeg: layout.pitchDeg + 16,
-      yawDeg: 0,
+      points: toVectors(bookCorners(layout, false)),
+      pitchDeg: layout.pitchDeg + 12,
+      yawDeg: 7,
       fov16x9: layout.fov16x9,
-      margin: portrait ? { x: 0.1, top: 0.3, bottom: 0.3 } : { x: 0.26, top: 0.2, bottom: 0.2 },
+      margin: portrait ? { x: 0.06, top: 0.24, bottom: 0.1 } : { x: 0.22, top: 0.2, bottom: 0.08 },
     },
     aspect,
   )
 }
 
-/** Where the lens focuses: the shut book's middle on the way in, then the sleeper's place on the lower page. */
+/** Where the lens focuses: the shut book's middle (Somi) on the way in, then the sleeper's place on the lower page. */
 function focusPoint(layout: DeskLayout, k: number, out: THREE.Vector3) {
-  const z0 = layout.book.z + PAGE.depth * 0.5
-  const z1 = layout.book.z + PAGE.depth * 0.6
-  return out.set(layout.book.x, 0.8 + 0.8 * k, z0 + (z1 - z0) * k)
+  const [x0, y0, z0] = bookToDesk(layout, 1.2, 1.6, PAGE.depth * 0.62)
+  const [x1, y1, z1] = bookToDesk(layout, 0, 1.6, PAGE.depth * 0.6)
+  return out.set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k)
 }
 
 const smootherstep = (x: number) => {
@@ -117,7 +125,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState }): 
   const pxPerUnit = (stage.size.height * renderer.getPixelRatio()) / (2 * view.position.distanceTo(view.target) * Math.tan(THREE.MathUtils.degToRad(view.lens.fovY / 2)))
   setPrintScale(THREE.MathUtils.clamp(pxPerUnit / 35.4, 1, 2.5))
   const paper = paperTextures(renderer, { color: STOCK, seed: 4, unitsPerTile: 5, fibres: 1.5, mottle: 0.08, normalStrength: 3 })
-  const kit = { renderer, scene, paper }
+  const kit = { renderer, scene, paper, camera }
 
   const mood = createMood(scene)
   const post = new PaperPost(renderer, scene, camera, NIGHT_LENS)
@@ -128,6 +136,8 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState }): 
     post.magnify = view.lens.mag
   }
   applyLens()
+  const bokeh = createBokeh(renderer, camera, post)
+  bokeh.place(layout)
 
   const book = createBook(kit, mood.bookGlow)
   const parts: Part[] = [
@@ -190,6 +200,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState }): 
     if (inspecting) post.focus.copy(inspecting.target)
     else post.focus.copy(focusPoint(layout, smootherstep(glide), focus))
     post.render(time)
+    bokeh.render(dt, { zen, reducedMotion: state.reducedMotion })
     projectHotspots()
   }
 
@@ -213,6 +224,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState }): 
     if (next !== layout) {
       layout = next
       for (const part of parts) part.place?.(layout)
+      bokeh.place(layout)
     }
     views = { cover: coverView(layout, aspect), desk: deskView(layout, aspect) }
     view = views.desk
@@ -260,6 +272,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState }): 
       setRunning(false)
       for (const part of parts) part.dispose?.()
       disposeTree(scene)
+      bokeh.dispose()
       post.dispose()
       paper.map.dispose()
       paper.normalMap.dispose()
@@ -278,18 +291,34 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState }): 
     camera,
     scene,
     post,
+    bokeh,
     /** What lies under a viewport point, as the book hotspot asks on a press. */
     pick: (clientX: number, clientY: number) => world.pick(clientX, clientY),
-    /** Frames a close-up of the open book: 'animal' (the sleeper), 'book' (the whole stage), or null for the desk. */
-    inspect(what: 'animal' | 'book' | null, { pitch = 24, distance = 0 } = {}) {
+    /**
+     * Shows the desk in a state the app is not in, for art review: `preview({ coil: { burnFraction: 0.4, lit: true } })`.
+     * Each part's slice is merged over the current one; the app's next render puts its own state back.
+     */
+    preview(patch: { [K in keyof WorldState]?: Partial<WorldState[K]> }) {
+      const next = { ...state } as Record<string, unknown>
+      for (const [key, value] of Object.entries(patch)) {
+        const current = next[key]
+        next[key] = current && typeof current === 'object' && value && typeof value === 'object' ? { ...current, ...value } : value
+      }
+      world.setState(next as unknown as WorldState)
+      return state
+    },
+    /** Frames a close-up: 'animal' (the sleeper), 'book' (the whole stage), 'somi' (on the cover), or null for the desk. */
+    inspect(what: 'animal' | 'book' | 'somi' | null, { pitch = 24, distance = 0 } = {}) {
       if (!what) inspecting = null
-      else {
+      else if (what === 'somi') {
+        const target = new THREE.Vector3(...bookToDesk(layout, COVER_FIGURE.x, 1.1 + COVER_FIGURE.height / 2, COVER_FIGURE.z))
+        const a = THREE.MathUtils.degToRad(pitch)
+        inspecting = { target, eye: target.clone().add(new THREE.Vector3(0, Math.sin(a), Math.cos(a)).multiplyScalar(distance || 16)) }
+      } else {
         const animal = what === 'animal'
         const sceneId = state.book.sceneId
         const target = new THREE.Vector3(
-          layout.book.x + (animal ? SCENE_LAYOUTS[sceneId].animal.x : 0),
-          animal ? 3.2 : 4.2,
-          layout.book.z + (animal ? SCENE_LAYOUTS[sceneId].animal.z : PAGE.depth * 0.45),
+          ...bookToDesk(layout, animal ? SCENE_LAYOUTS[sceneId].animal.x : 0, animal ? 2.7 : 3.6, animal ? SCENE_LAYOUTS[sceneId].animal.z : PAGE.depth * 0.45),
         )
         const d = distance || (animal ? 17 : 36)
         const a = THREE.MathUtils.degToRad(pitch)

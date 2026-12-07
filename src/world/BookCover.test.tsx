@@ -94,6 +94,40 @@ describe('BookCover', () => {
     expect(advanceUntilStir(STIR_DELAY_MAX_MS + STEP_MS)).toBeNull()
   })
 
+  it('glows about to open while pressed, falls shut when the pointer slides off, and opens only on letting go', () => {
+    const onStateChange = vi.fn()
+    const onOpen = vi.fn()
+    render(<BookCover reducedMotion={false} onOpen={onOpen} onReveal={vi.fn()} onGone={vi.fn()} onStateChange={onStateChange} />)
+    const button = coverButton()
+    const down = { isPrimary: true, button: 0, buttons: 1, pointerId: 1 }
+
+    fireEvent.pointerDown(button, down)
+    expect(coverLayer()).toHaveAttribute('data-pressed', 'true')
+    expect(onStateChange).toHaveBeenLastCalledWith({ opening: false, stir: null, pressed: true })
+
+    fireEvent.pointerLeave(button, down)
+    expect(coverLayer()).not.toHaveAttribute('data-pressed')
+    expect(onOpen).not.toHaveBeenCalled()
+
+    // back onto the book with the button still down: about to open again
+    fireEvent.pointerEnter(button, down)
+    expect(coverLayer()).toHaveAttribute('data-pressed', 'true')
+    fireEvent.pointerUp(button, { ...down, buttons: 0 })
+    fireEvent.click(button, { detail: 1 })
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(coverLayer()).toHaveAttribute('data-state', 'opening')
+    expect(onStateChange).toHaveBeenLastCalledWith({ opening: true, stir: null, pressed: false })
+  })
+
+  it('does not press again when the pointer comes back with the button already up', () => {
+    renderCover()
+    const button = coverButton()
+    fireEvent.pointerDown(button, { isPrimary: true, button: 0, buttons: 1, pointerId: 1 })
+    fireEvent.pointerLeave(button, { pointerId: 1 })
+    fireEvent.pointerEnter(button, { pointerId: 1, buttons: 0 })
+    expect(coverLayer()).not.toHaveAttribute('data-pressed')
+  })
+
   it('never stirs under reduced motion, and opens straight away', async () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     const { onOpen, onReveal, onGone } = renderCover(true)

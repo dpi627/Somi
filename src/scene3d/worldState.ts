@@ -7,7 +7,7 @@ export interface WorldInputs {
   status: AppStatus
   reducedMotion: boolean
   pageHidden: boolean
-  cover: { phase: CoverPhase; stir: CoverStir }
+  cover: { phase: CoverPhase; stir: CoverStir; pressed: boolean }
   book: { sceneId: TrackId; phase: BookPhase; turn: TurnDirection }
   reveal: RevealState | null
   trackId: TrackId

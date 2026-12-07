@@ -12,7 +12,7 @@ import { AboutModal } from './components/AboutModal'
 import { FramelessHeader } from './components/FramelessHeader'
 import { NoisePanel } from './components/NoisePanel'
 import { TimerPanel } from './components/TimerPanel'
-import { BRAND_NAME, GOODNIGHT_COPY, STATUS_HINTS, SWIPE_HINT, getGreetingForDate } from './data/copy'
+import { BRAND_NAME, COVER_COPY, GOODNIGHT_COPY, STATUS_HINTS, SWIPE_HINT, getGreetingForDate } from './data/copy'
 import { TRACKS, TRACK_BY_ID, trackIndex } from './data/tracks'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
@@ -20,7 +20,7 @@ import { useSleepTimer } from './hooks/useSleepTimer'
 import { useZenMode } from './hooks/useZenMode'
 import { installPaperFibre } from './paper/paperTexture'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
-import type { CoverPhase, CoverStir, DeskWorld, DeskWorldFactory, RecordDragState } from './scene3d/contract'
+import type { CoverPhase, DeskWorld, DeskWorldFactory, RecordDragState } from './scene3d/contract'
 import { DeskCanvas, type WorldAvailability } from './scene3d/DeskCanvas'
 import { useAnimalReveal } from './scene3d/useAnimalReveal'
 import { useHotspotPlacement } from './scene3d/useHotspotPlacement'
@@ -37,7 +37,7 @@ import {
   type TrackId,
   type WorldMode,
 } from './types/somi'
-import { BookCover } from './world/BookCover'
+import { BookCover, type CoverState } from './world/BookCover'
 import { PopupBook } from './world/PopupBook'
 
 export interface SomiAppProps {
@@ -59,6 +59,7 @@ function usesMobileLayout(): boolean {
 const DEBUG_HOTSPOTS = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('hotspots')
 
 const WORLD_MODE: WorldMode = 'night'
+const CLOSED_COVER: CoverState = { opening: false, stir: null, pressed: false }
 
 export function SomiApp({
   soundEngine,
@@ -94,7 +95,9 @@ export function SomiApp({
   const [coverPresent, setCoverPresent] = useState(showCover)
   const [dropReady, setDropReady] = useState(false)
   const [recordDrag, setRecordDrag] = useState<RecordDragState | null>(null)
-  const [coverState, setCoverState] = useState<{ opening: boolean; stir: CoverStir }>({ opening: false, stir: null })
+  const [coverState, setCoverState] = useState<CoverState>(CLOSED_COVER)
+  /** The reader closed the book and is back at its cover (the cover takes focus then, not on first load). */
+  const [coverReturned, setCoverReturned] = useState(false)
   const [pageHidden, setPageHidden] = useState(false)
   const [worldAvailability, setWorldAvailability] = useState<WorldAvailability>('loading')
   const platterRef = useRef<HTMLButtonElement>(null)
@@ -417,7 +420,25 @@ export function SomiApp({
   const handleRevealCover = useCallback(() => setBookOpen(true), [])
 
   const spread = useSpreadTurn({ trackId, opened: bookOpen, reducedMotion })
-  const { reveal, hold: holdAnimal, release: releaseAnimal } = useAnimalReveal()
+  const { reveal, toggle: toggleReveal, clear: clearReveal } = useAnimalReveal(spread.sceneId)
+
+  /** The ribbon pulled: the cover swings shut over the spread and the camera rises back to it. The music stops with it,
+   *  since nothing on the desk can be reached while the book is shut. */
+  const handleCloseBook = useCallback(() => {
+    const currentStatus = playStatusRef.current
+    if (currentStatus === 'playing' || currentStatus === 'loading') {
+      cancelFadeIfScheduled()
+      void engine.pause({ fadeOutSec: 1.5 })
+    }
+    engine.playSfx('fold')
+    clearReveal()
+    activePanelRef.current = 'none'
+    setActivePanel('none')
+    setCoverState(CLOSED_COVER)
+    setCoverReturned(true)
+    setBookOpen(false)
+    setCoverPresent(true)
+  }, [cancelFadeIfScheduled, clearReveal, engine])
   const pickAt = useCallback((x: number, y: number) => worldRef.current?.pick(x, y) ?? null, [])
   const coverPhase: CoverPhase = !coverPresent ? 'gone' : coverState.opening ? 'opening' : 'closed'
 
@@ -427,7 +448,11 @@ export function SomiApp({
         status,
         reducedMotion,
         pageHidden,
-        cover: { phase: coverPhase, stir: coverPresent ? coverState.stir : null },
+        cover: {
+          phase: coverPhase,
+          stir: coverPresent ? coverState.stir : null,
+          pressed: coverPresent && coverState.pressed,
+        },
         book: spread,
         reveal,
         trackId,
@@ -450,6 +475,7 @@ export function SomiApp({
       coverPhase,
       coverPresent,
       coverState.stir,
+      coverState.pressed,
       spread,
       reveal,
       trackId,
@@ -516,9 +542,18 @@ export function SomiApp({
             pickAt={pickAt}
             onSwipePrev={() => cycleTrack(-1)}
             onSwipeNext={() => cycleTrack(1)}
-            onHoldAnimal={holdAnimal}
-            onReleaseAnimal={releaseAnimal}
+            onTapAnimal={toggleReveal}
           />
+          {/* The bookmark ribbon trailing from the open book: pulling it closes the book back to its cover */}
+          {bookOpen && !coverPresent && (
+            <button
+              type="button"
+              className="somi-hotspot somi-ribbon"
+              data-hotspot="ribbon"
+              aria-label={COVER_COPY.closeLabel}
+              onClick={handleCloseBook}
+            />
+          )}
 
           {/* Nothing is printed on the desk: what a sighted reader learns from the scene is spoken here */}
           <section className="somi-label sr-only" aria-live="polite" aria-atomic="true">
@@ -596,6 +631,7 @@ export function SomiApp({
       {coverPresent && (
         <BookCover
           reducedMotion={reducedMotion}
+          focusOnMount={coverReturned}
           onOpen={handleOpenCover}
           onReveal={handleRevealCover}
           onGone={() => setCoverPresent(false)}

@@ -24,6 +24,9 @@ const NIGHT_LIGHT = {
   mapSize: 4096,
 }
 
+/** Toward the moon from the desk (not normalised): the bokeh layer lights its dust along this beam. */
+export const MOON_DIR: readonly [number, number, number] = NIGHT_LIGHT.keyDir
+
 export const NIGHT_LENS: Partial<LensOptions> = {
   // depth of field: the book sharp, the far wall and window fully melted, the near desk only softened
   focusBand: 0.4,
