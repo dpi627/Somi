@@ -13,6 +13,7 @@ Somi：紙雕立體書風格的台灣夜晚入睡陪伴 Web App（React 19 + Vit
 - `npm run dev`、`npm run build`、`npm run typecheck`、`npm test`
 - 單一測試檔：`npx vitest run src/audio/music/sleepArc.test.ts`；單一案例再加 `-t "<名稱片段>"`
 - `npm run check-size` 讀的是 `dist/`，要先 build；首頁產物上限 300 KB gzip。
+- `npm run icons`：App 圖示的唯一圖稿是 `scripts/somi-icon.mjs`（書封上的 Somi），此指令產生 `public/icons/` 的 favicon.svg 與各尺寸 PNG（含 iOS apple-touch-icon、Android maskable）。改圖後執行並提交產物，CI 不會產生圖示。
 - CI（`.github/workflows/deploy.yml`，Node 24）依序跑 typecheck → test → build → check-size；push 到 main 或手動觸發時才部署。
 
 ## 架構
