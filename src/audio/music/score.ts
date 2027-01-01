@@ -4,7 +4,8 @@
  * cycle instead of a random-walk melody.
  */
 
-export type Voice = 'piano' | 'harp' | 'bell'
+export type SynthVoice = 'chip' | 'pulse' | 'synth' | 'kick'
+export type Voice = 'piano' | 'harp' | 'bell' | SynthVoice
 
 /** [beat within the bar, MIDI pitch, optional velocity]. */
 export type MelodyNote = readonly [beat: number, midi: number, vel?: number]
@@ -26,6 +27,8 @@ export type Accent = readonly [bar: number, beat: number, midi: number]
 
 export interface Score {
   bpm: number
+  /** Hold a constant pulse and full accompaniment throughout work sessions. */
+  steady?: boolean
   beatsPerBar: number
   bars: readonly ScoreBar[]
   leftHand: LeftHandPattern

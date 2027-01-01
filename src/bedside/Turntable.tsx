@@ -1,6 +1,7 @@
+import { Icon } from '../island/Icon'
 import { useId, type RefObject } from 'react'
 import { platterLabel } from '../data/copy'
-import { useRotaryKnob } from '../hooks/useRotaryKnob'
+import { knobAngle, useRotaryKnob } from '../hooks/useRotaryKnob'
 import { useSwipeGesture } from '../hooks/useSwipeGesture'
 import { clamp01 } from '../utils/colorAndMath'
 import type { AppStatus, TrackMetadata } from '../types/somi'
@@ -16,6 +17,7 @@ export function tonearmAngle(status: AppStatus, loadingProgress: number): number
 }
 
 interface TurntableProps {
+  progress: number
   track: TrackMetadata
   status: AppStatus
   volume: number
@@ -30,13 +32,9 @@ interface TurntableProps {
   onToggleMute: () => void
 }
 
-/**
- * The cypress-wood turntable at the centre of the bedside desk, drawn by the desk world; these are its hotspots. The
- * record is the play button: tap it and the arm lowers (play) or lifts (pause); swipe it sideways for the next or
- * previous record. The knob turns the master volume (a real range input underneath, so keyboards and screen readers
- * get a slider), the little speaker key mutes.
- */
+/** The play button doubles as a swipe target. The dial supports drag and keyboard input. */
 export function Turntable({
+  progress,
   track,
   status,
   volume,
@@ -57,6 +55,9 @@ export function Turntable({
 
   return (
     <div className="bt-turntable" data-status={status} data-drop-ready={dropReady ? 'true' : undefined}>
+      <button type="button" className="skip prev" onClick={onSwipePrev} aria-label="上一首">
+        <Icon name="prev" />
+      </button>
       <button
         ref={platterRef}
         type="button"
@@ -66,9 +67,16 @@ export function Turntable({
         data-status={status}
         aria-label={platterLabel(track, status)}
         aria-pressed={playing}
+        title={status === 'loading' ? '取消準備' : playing ? '暫停' : '播放'}
         aria-busy={status === 'loading' || undefined}
         {...gesture}
-      />
+      >
+        {status === 'loading' && <small>{Math.round(progress * 100)}%</small>}
+        <Icon name={status === 'loading' ? 'stop' : playing ? 'pause' : 'play'} />
+      </button>
+      <button type="button" className="skip next" onClick={onSwipeNext} aria-label="下一首">
+        <Icon name="next" />
+      </button>
       <button
         type="button"
         className="somi-hotspot bt-mute"
@@ -76,8 +84,19 @@ export function Turntable({
         aria-label={muted ? '取消靜音' : '靜音'}
         aria-pressed={muted}
         onClick={onToggleMute}
-      />
-      <div className="somi-hotspot bt-knob" data-hotspot="knob" data-turning={knob.turning ? 'true' : undefined} {...knob.handlers}>
+        title={muted ? '取消靜音' : '靜音'}
+      >
+        <Icon name={muted ? 'mute' : 'volume'} />
+      </button>
+      <div
+        title="拖曳調整音量"
+        className="somi-hotspot bt-knob"
+        data-hotspot="knob"
+        data-turning={knob.turning ? 'true' : undefined}
+        {...knob.handlers}
+      >
+        <span style={{ transform: `rotate(${knobAngle(volume)}deg)` }} />
+        <output aria-hidden="true">{percent}%</output>
         <input
           id={knobId}
           className="bt-knob-input"

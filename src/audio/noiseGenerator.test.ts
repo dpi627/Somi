@@ -22,6 +22,21 @@ function getMixBus(fakeCtx: FakeAudioContext): FakeGainNode {
 }
 
 describe('noiseGenerator buffers', () => {
+  it.each([createPinkNoiseBuffer, createBrownNoiseBuffer])(
+    'joins the loop with the next filtered sample instead of fading to silence',
+    (createBuffer) => {
+      const ctx = new FakeAudioContext(8000)
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0.55)
+      try {
+        const data = createBuffer(ctx, 1).getChannelData(0)
+        expect(data[0]).toBeGreaterThan(0.1)
+        expect(data.at(-1)).toBeCloseTo(data[0], 5)
+      } finally {
+        random.mockRestore()
+      }
+    },
+  )
+
   it.each([
     ['pink', createPinkNoiseBuffer],
     ['brown', createBrownNoiseBuffer],

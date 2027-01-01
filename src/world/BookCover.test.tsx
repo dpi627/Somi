@@ -21,7 +21,7 @@ function renderCover(reducedMotion = false) {
 }
 
 const coverLayer = () => document.querySelector('.somi-cover') as HTMLElement
-const coverButton = () => screen.getByRole('button', { name: '翻開 Somi 紙雕夜' })
+const coverButton = () => screen.getByRole('button', { name: '翻開 Somi 故事書' })
 
 /** Steps the clock until the book stirs; returns the stir kind, or null if it stayed still the whole time. */
 function advanceUntilStir(limitMs: number): string | null {

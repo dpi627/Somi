@@ -173,7 +173,7 @@ export function BookCover({ reducedMotion, focusOnMount = false, onOpen, onRevea
         onPointerUp={letGo}
         onPointerCancel={letGo}
         onClick={open}
-      />
+      ><span>{COVER_COPY.hint}</span></button>
       <p id="somi-cover-hint" className="sr-only">
         {COVER_COPY.title} · {COVER_COPY.subtitle} · {COVER_COPY.hint}
       </p>

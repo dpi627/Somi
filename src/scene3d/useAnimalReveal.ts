@@ -8,10 +8,8 @@ import { REVEAL_FADE_MS } from './timings'
  * fading. Return the tag the new spread should show, or null for none.
  */
 export function revealAfterTurn(reveal: RevealState | null, nextSceneId: TrackId): RevealState | null {
-  // TODO(you): choose what a page turn does to a tag that is up. Placeholder: the turn takes the tag away.
-  void nextSceneId
-  void reveal
-  return null
+  // A title tap can open the incoming story before the folding animation finishes.
+  return reveal?.trackId === nextSceneId ? reveal : null
 }
 
 /**

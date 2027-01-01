@@ -24,14 +24,14 @@ export function useSleepTimer({
   onComplete,
   initialTimerMinutes = DEFAULT_PREFERENCES.timerMinutes,
 }: UseSleepTimerOptions) {
-  const [timerMinutes, setTimerMinutes] = useState<TimerMinutes>(initialTimerMinutes)
+  // A fresh selection restarts the countdown even if the user taps the same preset.
+  const [selection, setSelection] = useState({ minutes: initialTimerMinutes })
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(() =>
     toInitialRemainingSeconds(initialTimerMinutes),
   )
   const [sleepComputerOnEnd, setSleepComputerOnEnd] = useState(false)
 
-  const timerMinutesRef = useRef<TimerMinutes>(timerMinutes)
-  const remainingRef = useRef<number | null>(remainingSeconds)
+  const pausedRef = useRef<{ selection: typeof selection; remainingMs: number } | null>(null)
   const fadeScheduledRef = useRef(false)
   const sleepComputerOnEndRef = useRef(sleepComputerOnEnd)
   sleepComputerOnEndRef.current = sleepComputerOnEnd
@@ -50,11 +50,8 @@ export function useSleepTimer({
   const selectTimer = useCallback(
     (minutes: TimerMinutes) => {
       cancelFadeIfScheduled()
-      const nextRemaining = toInitialRemainingSeconds(minutes)
-      timerMinutesRef.current = minutes
-      remainingRef.current = nextRemaining
-      setTimerMinutes(minutes)
-      setRemainingSeconds(nextRemaining)
+      setSelection({ minutes })
+      setRemainingSeconds(toInitialRemainingSeconds(minutes))
     },
     [cancelFadeIfScheduled],
   )
@@ -64,37 +61,39 @@ export function useSleepTimer({
   }, [])
 
   useEffect(() => {
-    if (!isPlaying || timerMinutes === null) return
+    const duration = toInitialRemainingSeconds(selection.minutes)
+    if (duration === null) return
 
-    const currentRemaining = remainingRef.current
-    if (
-      currentRemaining !== null &&
-      currentRemaining > 0 &&
-      currentRemaining <= SLEEP_FADE_WINDOW_SEC &&
-      !fadeScheduledRef.current
-    ) {
-      fadeScheduledRef.current = true
-      engine.scheduleSleepFadeOut(currentRemaining)
+    const paused = pausedRef.current
+    let remainingMs = paused?.selection === selection ? paused.remainingMs : duration * 1000
+    if (!isPlaying) {
+      setRemainingSeconds(Math.ceil(remainingMs / 1000))
+      return
     }
 
-    const intervalId = window.setInterval(() => {
-      const current = remainingRef.current
-      if (current === null || current <= 0) return
+    // Hidden tabs may skip many ticks. Measure elapsed wall time and keep subsecond
+    // precision through pauses, even when the displayed seconds round up.
+    let lastTick = Date.now()
+    let timeout: number
+    function updateClock() {
+      const now = Date.now()
+      remainingMs = Math.max(0, remainingMs - Math.max(0, now - lastTick))
+      lastTick = now
+    }
 
-      const next = current - 1
-      remainingRef.current = next
+    function stop() {
+      window.clearTimeout(timeout)
+      document.removeEventListener('visibilitychange', tick)
+    }
 
-      if (next <= SLEEP_FADE_WINDOW_SEC && next > 0 && !fadeScheduledRef.current) {
-        fadeScheduledRef.current = true
-        engine.scheduleSleepFadeOut(next)
-      }
-
-      if (next <= 0) {
-        window.clearInterval(intervalId)
+    function tick() {
+      window.clearTimeout(timeout)
+      updateClock()
+      if (remainingMs === 0) {
+        stop()
+        pausedRef.current = null
         fadeScheduledRef.current = false
-        const resetRemaining = toInitialRemainingSeconds(timerMinutesRef.current)
-        remainingRef.current = resetRemaining
-        setRemainingSeconds(resetRemaining)
+        setRemainingSeconds(duration)
         if (platformRef.current.isDesktop && sleepComputerOnEndRef.current) {
           sleepComputerOnEndRef.current = false
           setSleepComputerOnEnd(false)
@@ -104,16 +103,26 @@ export function useSleepTimer({
         return
       }
 
-      setRemainingSeconds(next)
-    }, 1000)
-
-    return () => {
-      window.clearInterval(intervalId)
+      const seconds = remainingMs / 1000
+      setRemainingSeconds(Math.ceil(seconds))
+      if (seconds <= SLEEP_FADE_WINDOW_SEC && !fadeScheduledRef.current) {
+        fadeScheduledRef.current = true
+        engine.scheduleSleepFadeOut(seconds)
+      }
+      timeout = window.setTimeout(tick, remainingMs % 1000 || 1000)
     }
-  }, [engine, isPlaying, timerMinutes])
+
+    document.addEventListener('visibilitychange', tick)
+    tick()
+    return () => {
+      stop()
+      updateClock()
+      pausedRef.current = remainingMs > 0 ? { selection, remainingMs } : null
+    }
+  }, [engine, isPlaying, selection])
 
   return {
-    timerMinutes,
+    timerMinutes: selection.minutes,
     remainingSeconds,
     sleepComputerOnEnd,
     selectTimer,

@@ -12,9 +12,8 @@ const PNG_TARGETS = [
   { file: 'apple-touch-icon.png', size: 180 },
   { file: 'icon-192.png', size: 192 },
   { file: 'icon-512.png', size: 512 },
-  // Android crops maskable icons to its own shape; only the centre circle (radius 40 % of the size) is safe. The corner
-  // blossoms and the gold rules reach ~580 of the 1024 box from the centre, so 0.7 keeps them inside it (580 x 0.7 < 410)
-  { file: 'icon-maskable-512.png', size: 512, safeScale: 0.7 },
+  // At 80% the outer ear rims fit within Android's central 40%-radius safe circle.
+  { file: 'icon-maskable-512.png', size: 512, safeScale: 0.8 },
 ]
 
 fs.mkdirSync(outDir, { recursive: true })

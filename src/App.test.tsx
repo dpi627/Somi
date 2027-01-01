@@ -32,7 +32,7 @@ describe('SomiApp tracer bullet', () => {
     const { container } = render(<SomiApp soundEngine={new FakeSoundEngine()} platform={new FakePlatformAdapter(false)} />)
 
     expect(screen.getByText('Somi')).toBeInTheDocument()
-    expect(screen.getByText('把唱片放上唱盤，輕觸唱片開始')).toBeInTheDocument()
+    expect(screen.getByText('按播放鍵開始聆聽')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: '雲海檜林' })).toBeInTheDocument()
     expect(screen.getByText(/台灣黑熊/)).toBeInTheDocument()
 
@@ -81,7 +81,7 @@ describe('SomiApp tracer bullet', () => {
     expect(platter).toHaveAttribute('aria-pressed', 'true')
     expect(platter).toHaveAccessibleName('暫停 雲海檜林 · Cloud Forest')
     expect(getBook()).toHaveAttribute('data-status', 'playing')
-    expect(screen.getByText('正在陪伴中 · 輕觸唱片暫停')).toBeInTheDocument()
+    expect(screen.getByText('正在播放，再按播放鍵暫停')).toBeInTheDocument()
     // the tonearm swings onto the record and paper sounds mark the gesture
     expect(getWorld().state.turntable).toMatchObject({ armDeg: 35, spinning: true })
     expect(soundEngine.sfxCalls).toContain('arm')
@@ -92,7 +92,7 @@ describe('SomiApp tracer bullet', () => {
     expect(platter).toHaveAttribute('aria-pressed', 'false')
     expect(getBook()).toHaveAttribute('data-status', 'idle')
     expect(getWorld().state.turntable).toMatchObject({ armDeg: 0, spinning: false })
-    expect(screen.getByText('把唱片放上唱盤，輕觸唱片開始')).toBeInTheDocument()
+    expect(screen.getByText('按播放鍵開始聆聽')).toBeInTheDocument()
   })
 
   it('tells the engine how long the sleep arc should run: to the start of the final fade, or open-ended without a timer', async () => {
@@ -113,8 +113,10 @@ describe('SomiApp tracer bullet', () => {
     try {
       const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
       render(<App />)
+      expect(getBook()).toHaveAttribute('data-phase', 'standing')
+      await user.click(screen.getByRole('button', { name: /拉書籤/ }))
 
-      const cover = screen.getByRole('button', { name: '翻開 Somi 紙雕夜' })
+      const cover = screen.getByRole('button', { name: '翻開 Somi 故事書' })
       expect(getBook()).toHaveAttribute('data-phase', 'closed')
       expect(document.querySelector('.somi-room')).toHaveAttribute('inert')
 
@@ -126,12 +128,12 @@ describe('SomiApp tracer bullet', () => {
         vi.advanceTimersByTime(COVER_REVEAL_MS)
       })
       expect(getBook()).toHaveAttribute('data-phase', 'standing')
-      expect(screen.getByRole('button', { name: '翻開 Somi 紙雕夜' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '翻開 Somi 故事書' })).toBeInTheDocument()
 
       act(() => {
         vi.advanceTimersByTime(COVER_OPEN_MS - COVER_REVEAL_MS)
       })
-      expect(screen.queryByRole('button', { name: '翻開 Somi 紙雕夜' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '翻開 Somi 故事書' })).not.toBeInTheDocument()
       expect(document.querySelector('.somi-room')).not.toHaveAttribute('inert')
       expect(getPlatter()).toBeInTheDocument()
     } finally {

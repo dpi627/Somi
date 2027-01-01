@@ -171,7 +171,7 @@ describe('SomiApp records: the crate, the platter and the pop-up book', () => {
     expect(platter).toHaveAttribute('data-status', 'loading')
     expect(platter).toHaveAttribute('aria-busy', 'true')
     expect(platter).toHaveAccessibleName('正在準備 雲海檜林 · Cloud Forest')
-    expect(screen.getByText('唱臂正慢慢落下…')).toBeInTheDocument()
+    expect(screen.getByText('聲音準備中，再按播放鍵取消')).toBeInTheDocument()
 
     act(() => {
       soundEngine.emit({ type: 'loading', trackId: 'cloud-forest', progress: 0.5 })

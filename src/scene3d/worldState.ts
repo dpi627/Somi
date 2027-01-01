@@ -4,6 +4,7 @@ import type { ActivePanel, AppStatus, NoiseType, TimerMinutes, TrackId } from '.
 import type { BookPhase, CoverPhase, CoverStir, RecordDragState, RevealState, TurnDirection, WorldState } from './contract'
 
 export interface WorldInputs {
+  island: WorldState['island']
   status: AppStatus
   reducedMotion: boolean
   pageHidden: boolean
@@ -32,6 +33,7 @@ export function deriveWorldState(inputs: WorldInputs): WorldState {
   const unlimited = inputs.timerMinutes === null
   return {
     status,
+    island: inputs.island,
     reducedMotion: inputs.reducedMotion,
     motion: inputs.pageHidden ? 'still' : 'live',
     cover: inputs.cover,

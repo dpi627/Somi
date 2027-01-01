@@ -5,10 +5,7 @@ interface NightOwlProps {
   onToggle: () => void
 }
 
-/**
- * A collared scops owl (領角鴞) on a paper night-light, drawn by the desk world: the way to the about sheet. It keeps
- * watch with round amber eyes that blink now and then; in Zen Mode the lamp goes out and it dozes too.
- */
+/** The sprouting wordmark opens the about dialog. */
 export function NightOwl({ open, dim, onToggle }: NightOwlProps) {
   return (
     <button
@@ -17,11 +14,22 @@ export function NightOwl({ open, dim, onToggle }: NightOwlProps) {
       data-hotspot="owl"
       onClick={onToggle}
       aria-label="關於 Somi"
+      title="關於 Somi"
       aria-expanded={open}
       aria-controls={open ? 'somi-about' : undefined}
       aria-haspopup="dialog"
       className="somi-hotspot bt-owl"
       data-dim={dim ? 'true' : undefined}
-    />
+    >
+      <span>Somi</span>
+      <svg viewBox="0 0 35 24" aria-hidden="true">
+        <path
+          d="M15 21Q-3 22 3 3Q21 4 15 21M17 20Q15 0 33 4Q33 21 17 20"
+          fill="#69ba55"
+          stroke="#fffbe0"
+          strokeWidth="3"
+        />
+      </svg>
+    </button>
   )
 }

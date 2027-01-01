@@ -95,7 +95,7 @@ describe('SomiApp: the bookmark ribbon closes the book', () => {
     expect(world.state.book.phase).toBe('closed')
     expect(world.state.reveal).toBeNull()
     expect(shell).toHaveAttribute('data-book', 'closed')
-    const cover = screen.getByRole('button', { name: '翻開 Somi 紙雕夜' })
+    const cover = screen.getByRole('button', { name: '翻開 Somi 故事書' })
     expect(cover).toHaveFocus()
     expect(screen.queryByRole('button', { name: '拉書籤闔上書本，回到封面' })).toBeNull()
 

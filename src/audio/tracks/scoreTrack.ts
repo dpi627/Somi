@@ -10,7 +10,7 @@ import { NatureBed, prepareBedBuffers, type BedLayerSpec } from '../beds/natureB
 import { createHall, feltBuffer, hasFeltBuffer } from '../music/instruments'
 import { pianoPitches, type Score } from '../music/score'
 import { ScoreScheduler } from '../music/scoreScheduler'
-import { arcAt, type ArcState } from '../music/sleepArc'
+import { ARC_START, arcAt, type ArcState } from '../music/sleepArc'
 import { yieldToMain } from '../music/yieldToMain'
 import type { TrackSource, TrackStartOptions } from '../trackSource'
 
@@ -23,6 +23,8 @@ export interface ScoreTrackConfig {
   hall?: { duration?: number; wet?: number; dry?: number; lpHz?: number }
   /** Level of the music bus into the hall. */
   musicLevel?: number
+  /** Relative trim for the whole mix, to match the other pages when crossfading. */
+  trim?: number
   /** Seeds the bed's randomness. */
   bedSeed?: number
 }
@@ -38,8 +40,7 @@ function midiToHz(midi: number): number {
 }
 
 /**
- * A composed sleep track: a written score on the felt-piano kit through a dark hall, over a nature bed, slowly
- * dissolving along the sleep arc.
+ * A score through a hall over a nature bed. Sleep scores dissolve, work scores hold a steady pulse.
  */
 export class ScoreTrackSource implements TrackSource {
   readonly id: TrackId
@@ -88,7 +89,7 @@ export class ScoreTrackSource implements TrackSource {
 
     const output = ctx.createGain()
     output.gain.setValueAtTime(0, now)
-    output.gain.linearRampToValueAtTime(OUTPUT_LEVEL, now + 0.04)
+    output.gain.linearRampToValueAtTime(OUTPUT_LEVEL * (this.config.trim ?? 1), now + 0.04)
     output.connect(dest)
 
     const hall = createHall(ctx, { seed: this.config.score.seed, ...this.config.hall })
@@ -118,7 +119,7 @@ export class ScoreTrackSource implements TrackSource {
       dest: musicFilter,
       score: this.config.score,
       getArc: (time) => this.arcAtTime(time),
-      onBar: (barStart, barArc) => this.glideToArc(barStart, barArc),
+      onBar: this.config.score.steady ? undefined : (barStart, barArc) => this.glideToArc(barStart, barArc),
       onScheduleAhead: (until) => bed.scheduleAhead(until),
     })
     scheduler.start(now + START_DELAY_SEC)
@@ -165,6 +166,7 @@ export class ScoreTrackSource implements TrackSource {
   }
 
   private arcAtTime(time: number): ArcState {
+    if (this.config.score.steady) return { ...ARC_START, progress: 0 }
     return arcAt(time - this.sessionStartedAt, this.arcLengthSec)
   }
 

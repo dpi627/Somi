@@ -148,7 +148,7 @@ describe('SomiApp master volume & ambient noise controls', () => {
     // Re-open, then click outside page element (header brand) to close
     await user.click(trigger)
     expect(screen.getByRole('dialog', { name: '柔和底噪微調' })).toBeInTheDocument()
-    await user.click(screen.getByText('Somi'))
+    await user.click(document.body)
     expect(rootShell).toHaveAttribute('data-active-panel', 'none')
     expect(screen.queryByRole('dialog', { name: '柔和底噪微調' })).not.toBeInTheDocument()
 

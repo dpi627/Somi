@@ -1,4 +1,4 @@
-import { DEFAULT_PREFERENCES, type NoiseType, type TrackId } from '../types/somi'
+import { DEFAULT_PREFERENCES, type NoiseType, type TrackId, type TrackMode } from '../types/somi'
 import { clamp01 } from '../utils/colorAndMath'
 import {
   createBrowserAudioContext,
@@ -13,11 +13,12 @@ import {
 } from './audioContextFactory'
 import { createBrownNoiseBuffer, createPinkNoiseBuffer } from './noiseGenerator'
 import { SFX_MIN_GAP_SEC, renderSfx, type SfxKind } from './paperSfx'
-import type { SoundEngine, SoundEngineEvent } from './soundEngine'
+import type { PlayOptions, SoundEngine, SoundEngineEvent, SwitchTrackOptions } from './soundEngine'
 import type { TrackSource, TrackSourceFactory } from './trackSource'
 import { createBambooRainTrack } from './tracks/bambooRain'
 import { createCloudForestTrack } from './tracks/cloudForest'
 import { createFireflyCreekTrack } from './tracks/fireflyCreek'
+import { FOCUS_SOURCES } from './tracks/focus'
 import { createMoonTideTrack } from './tracks/moonTide'
 import { createStarryPaddiesTrack } from './tracks/starryPaddies'
 
@@ -51,7 +52,7 @@ interface FadingTrackEntry {
 
 export class WebAudioSoundEngine implements SoundEngine {
   private readonly createAudioContext: AudioContextFactory
-  private readonly trackFactories: Partial<Record<TrackId, TrackSourceFactory>>
+  private readonly trackFactories: Record<TrackMode, Partial<Record<TrackId, TrackSourceFactory>>>
   private readonly listeners = new Set<(event: SoundEngineEvent) => void>()
 
   private ctx: AudioContextLike | null = null
@@ -85,22 +86,25 @@ export class WebAudioSoundEngine implements SoundEngine {
   constructor(options: WebAudioSoundEngineOptions = {}) {
     this.createAudioContext = options.createAudioContext ?? createBrowserAudioContext
     this.trackFactories = {
-      'cloud-forest': createCloudForestTrack,
-      'firefly-creek': createFireflyCreekTrack,
-      'moon-tide': createMoonTideTrack,
-      'bamboo-rain': createBambooRainTrack,
-      'starry-paddies': createStarryPaddiesTrack,
-      ...options.trackSources,
+      sleep: {
+        'cloud-forest': createCloudForestTrack,
+        'firefly-creek': createFireflyCreekTrack,
+        'moon-tide': createMoonTideTrack,
+        'bamboo-rain': createBambooRainTrack,
+        'starry-paddies': createStarryPaddiesTrack,
+        ...options.trackSources,
+      },
+      focus: FOCUS_SOURCES,
     }
   }
 
-  async play(trackId: TrackId, options?: { fadeInSec?: number }): Promise<void> {
+  async play(trackId: TrackId, options?: PlayOptions): Promise<void> {
     const fadeInSec = options?.fadeInSec ?? DEFAULT_FADE_SEC
     const token = ++this.operationToken
     this.clearStopTimer()
     this.disposeFadingOutTracks()
 
-    const factory = this.trackFactories[trackId]
+    const factory = this.trackFactories[options?.mode ?? 'sleep'][trackId]
     if (!factory) {
       this.cleanupActivePlayback()
       this.emit({ type: 'error', message: `Track "${trackId}" is not available` })
@@ -109,11 +113,12 @@ export class WebAudioSoundEngine implements SoundEngine {
 
     let source: TrackSource | null = null
     try {
+      // Make a suspended resume cancellable before it has produced an audio context.
+      this.emit({ type: 'loading', trackId, progress: 0 })
       const ctx = await this.ensureAudioGraph()
       if (token !== this.operationToken) return
 
       source = factory()
-      this.emit({ type: 'loading', trackId, progress: 0 })
       await source.prepare(ctx, (progress) => {
         if (token === this.operationToken) {
           this.emit({ type: 'loading', trackId, progress })
@@ -212,14 +217,14 @@ export class WebAudioSoundEngine implements SoundEngine {
     }, Math.ceil((fadeOutSec + 0.06) * 1000))
   }
 
-  async switchTrack(trackId: TrackId, options?: { crossfadeSec?: number }): Promise<void> {
+  async switchTrack(trackId: TrackId, options?: SwitchTrackOptions): Promise<void> {
     const crossfadeSec = options?.crossfadeSec ?? DEFAULT_FADE_SEC
     if (!this.isPlaying || !this.ctx || !this.activeTrack) {
-      await this.play(trackId, { fadeInSec: crossfadeSec })
+      await this.play(trackId, { fadeInSec: crossfadeSec, mode: options?.mode })
       return
     }
 
-    const factory = this.trackFactories[trackId]
+    const factory = this.trackFactories[options?.mode ?? 'sleep'][trackId]
     if (!factory) {
       this.operationToken += 1
       this.cleanupActivePlayback()
@@ -232,11 +237,12 @@ export class WebAudioSoundEngine implements SoundEngine {
 
     let nextSource: TrackSource | null = null
     try {
+      // Make a suspended resume cancellable before it has produced an audio context.
+      this.emit({ type: 'loading', trackId, progress: 0 })
       const ctx = await this.ensureAudioGraph()
       if (token !== this.operationToken) return
 
       nextSource = factory()
-      this.emit({ type: 'loading', trackId, progress: 0 })
       await nextSource.prepare(ctx, (progress) => {
         if (token === this.operationToken) {
           this.emit({ type: 'loading', trackId, progress })

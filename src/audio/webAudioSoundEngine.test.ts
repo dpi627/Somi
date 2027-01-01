@@ -4,6 +4,39 @@ import { FakeAudioContext, type FakeGainNode } from '../test/fakes/fakeAudioCont
 import { WebAudioSoundEngine } from './webAudioSoundEngine'
 
 describe('WebAudioSoundEngine acoustic safety', () => {
+  it('allows cancellation while a suspended device is still resuming', async () => {
+    const ctx = new FakeAudioContext()
+    let resume!: () => void
+    vi.spyOn(ctx, 'resume').mockImplementation(() => new Promise<void>(resolve => { resume = resolve }))
+    const engine = new WebAudioSoundEngine({ createAudioContext: () => ctx })
+    const events: SoundEngineEvent[] = []
+    engine.subscribe(event => events.push(event))
+    const starting = engine.play('cloud-forest')
+    expect(events).toEqual([{ type: 'loading', trackId: 'cloud-forest', progress: 0 }])
+    await engine.pause()
+    resume()
+    await starting
+    expect(events.map(event => event.type)).toEqual(['loading', 'paused'])
+    engine.dispose()
+  })
+
+  it('only starts the newly selected work track after a delayed device resume', async () => {
+    const ctx = new FakeAudioContext()
+    let resume!: () => void
+    const waiting = new Promise<void>(resolve => { resume = resolve })
+    vi.spyOn(ctx, 'resume').mockReturnValue(waiting)
+    const engine = new WebAudioSoundEngine({ createAudioContext: () => ctx })
+    const events: SoundEngineEvent[] = []
+    engine.subscribe(event => events.push(event))
+    const sleep = engine.play('cloud-forest')
+    const work = engine.switchTrack('bamboo-rain', { mode: 'focus' })
+    resume()
+    await Promise.all([sleep, work])
+    expect(events.filter(event => event.type === 'playing')).toEqual([{ type: 'playing', trackId: 'bamboo-rain' }])
+    expect(ctx.oscillators).toHaveLength(0)
+    engine.dispose()
+  })
+
   it('routes master bus through <= 4000 Hz lowpass and compressor limiter before master gain and destination', async () => {
     const fakeCtx = new FakeAudioContext()
     const engine = new WebAudioSoundEngine({

@@ -1,0 +1,317 @@
+/* Layers of cloud around a floating illustrated book */
+.somi-app {
+  --sky: #65cdf5;
+  --horizon: #fff2c8;
+  --air: #b4f2ed;
+  --cloud-lit: #fffef3;
+  --cloud-low: #d7eff9;
+  --spark: #fffdd3;
+  --bank: #9ddccc;
+}
+[data-season='summer'] {
+  --sky: #4dbff3;
+  --horizon: #f7ffcb;
+  --air: #96f2e3;
+}
+[data-season='autumn'] {
+  --sky: #ffba7e;
+  --air: #ffe7af;
+  --horizon: #fffbc7;
+  --cloud-low: #ffdebd;
+}
+[data-season='winter'] {
+  --sky: #85baff;
+  --air: #c5e7ff;
+  --horizon: #fcecff;
+  --cloud-low: #cfddff;
+}
+[data-world-mode='dusk'] {
+  --sky: #a798dc;
+  --air: #ffb09a;
+  --horizon: #ffd76f;
+  --cloud-lit: #ffedc8;
+  --cloud-low: #f7a095;
+  --bank: #d68284;
+}
+[data-world-mode='night'] {
+  --sky: #202c61;
+  --air: #4c65ab;
+  --horizon: #cc98bb;
+  --cloud-lit: #777fc3;
+  --cloud-low: #353c86;
+  --bank: #414d97;
+}
+.sky,
+.clouds {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sky {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 56% 45% at 51% 45%, color-mix(in srgb, var(--horizon) 75%, transparent), transparent),
+    linear-gradient(180deg, var(--sky), var(--air) 49%, var(--horizon) 77%, var(--air));
+}
+.sun {
+  position: absolute;
+  left: 13%;
+  top: 19%;
+  width: clamp(48px, 7vw, 120px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(#ffef90, #ffcc66);
+  box-shadow:
+    0 0 0 10px #fff5bf48,
+    0 0 0 24px #fffbcc2e,
+    0 0 66px 21px #fff6b3a1;
+}
+[data-world-mode='night'] .sun {
+  background: #ffefbb;
+  box-shadow: 0 0 36px #fff3a587;
+  mask: radial-gradient(circle at 75% 28%, transparent 49%, black 50%);
+}
+.cloud {
+  --w: 18vw;
+  width: var(--w);
+  height: calc(var(--w) * 0.19);
+  position: absolute;
+  background: linear-gradient(var(--cloud-lit) 24%, var(--cloud-low));
+  border-radius: 50% / 90% 90% 35% 36%;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.cloud i {
+  background: var(--cloud-lit);
+  position: absolute;
+  bottom: 67%;
+  border-radius: 100% 100% 0 0;
+  width: 32%;
+  height: 124%;
+  left: 11%;
+}
+.cloud i:nth-child(2) {
+  width: 40%;
+  height: 180%;
+  left: 30%;
+}
+.cloud i:nth-child(3) {
+  width: 26%;
+  height: 94%;
+  left: 65%;
+}
+.c0 {
+  left: -3%;
+  top: 31%;
+  opacity: 0.92;
+}
+.c1 {
+  top: 18%;
+  left: 22%;
+  --w: 8vw;
+  opacity: 0.65;
+  animation-delay: -11s;
+}
+.c2 {
+  top: 31%;
+  right: 20%;
+  --w: 10vw;
+  opacity: 0.6;
+  animation-delay: -8s;
+}
+.c3 {
+  top: 24%;
+  right: -5%;
+  --w: 16vw;
+  opacity: 0.94;
+  animation-delay: -5s;
+}
+.c4 {
+  top: 53%;
+  left: 10%;
+  --w: 9vw;
+  opacity: 0.55;
+  animation-delay: -17s;
+}
+.c5 {
+  top: 47%;
+  right: 1%;
+  --w: 13vw;
+  opacity: 0.67;
+  animation-delay: -20s;
+}
+.c6 {
+  top: 9%;
+  left: 66%;
+  --w: 6vw;
+  opacity: 0.5;
+}
+.far-bank,
+.near-bank {
+  position: absolute;
+  left: -5%;
+  width: 110%;
+  bottom: -8%;
+  height: 70%;
+  --puff: var(--cloud-lit) 97%, transparent 100%;
+  background:
+    radial-gradient(15% 46% at 0% 48%, var(--puff)), radial-gradient(13% 36% at 15% 66%, var(--puff)),
+    radial-gradient(16% 32% at 31% 84%, var(--puff)), radial-gradient(18% 28% at 50% 92%, var(--puff)),
+    radial-gradient(16% 27% at 70% 76%, var(--puff)), radial-gradient(12% 32% at 85% 62%, var(--puff)),
+    radial-gradient(15% 41% at 99% 44%, var(--puff)), linear-gradient(transparent 72%, var(--cloud-lit) 73%);
+}
+.far-bank {
+  opacity: 0.59;
+  transform: translateY(7%);
+}
+.near-bank {
+  bottom: -19%;
+  transform: scaleX(-1);
+  mask-image: linear-gradient(black 20%, #000a 51%, transparent 88%);
+}
+.sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at bottom left, var(--cloud-low), transparent 43%),
+    radial-gradient(ellipse at bottom right, var(--cloud-low), transparent 48%);
+}
+.sparks {
+  position: absolute;
+  inset: 0;
+  /* Keep even the falling winter stars above captions and track names. */
+  clip-path: inset(0 0 calc(var(--below) + 40px));
+  z-index: 1;
+}
+.spark {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--spark);
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+.s0,
+.s2 {
+  width: 14px;
+  height: 19px;
+  clip-path: polygon(50% 0, 65% 36%, 100% 50%, 65% 62%, 50% 100%, 35% 62%, 0 50%, 35% 36%);
+}
+.s0 {
+  background: #ffdc66;
+}
+.s3 {
+  width: 3px;
+  height: 3px;
+}
+[data-season='winter'] .spark {
+  animation: snow 8s linear infinite;
+}
+.balloon {
+  position: absolute;
+  width: clamp(39px, 4.6vw, 87px);
+  aspect-ratio: 1;
+  top: 31%;
+  right: 13%;
+  border-radius: 55% 55% 52% 52% / 53% 53% 72% 72%;
+  background: radial-gradient(circle at 33% 17%, #ffb36f, #fd7662 62%, #dc5751);
+  transform: rotate(9deg);
+  animation: bob 8s ease-in-out infinite alternate;
+}
+.balloon::after,
+.balloon::before,
+.balloon i,
+.balloon b {
+  position: absolute;
+  content: '';
+}
+.balloon::before {
+  inset: 1% 16% -1%;
+  border-radius: 50%;
+  background: linear-gradient(120deg, #fffdeb, #ffca65);
+}
+.balloon::after {
+  inset: 0 38% -1%;
+  border-radius: 50%;
+  background: linear-gradient(110deg, #ff9980, #f55d52);
+}
+.balloon i {
+  top: 96%;
+  left: 37%;
+  height: 24%;
+  width: 26%;
+  border-inline: 2px solid #a77142;
+}
+.balloon b {
+  top: 113%;
+  left: 33%;
+  height: 22%;
+  width: 34%;
+  background: #ca8648;
+  border-radius: 22% 22% 46% 46%;
+  border-top: 4px solid #8c6143;
+}
+[data-world-mode='night'] .balloon {
+  filter: brightness(0.76);
+}
+@keyframes drift {
+  to {
+    translate: 13% -8%;
+  }
+}
+@keyframes bob {
+  to {
+    translate: -16% 28%;
+    rotate: -10deg;
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.4;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1.15;
+  }
+}
+@keyframes snow {
+  from {
+    translate: 0 -20vh;
+  }
+  to {
+    translate: 32px 35vh;
+    opacity: 0;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .sun {
+    left: 8%;
+    top: 22%;
+  }
+  .c0,
+  .c3 {
+    --w: 33vw;
+  }
+  .c0 {
+    top: 28%;
+  }
+  .c1,
+  .c2,
+  .c4,
+  .c5 {
+    --w: 16vw;
+  }
+  .c2 {
+    top: 21%;
+  }
+  .balloon {
+    top: 20%;
+    right: 6%;
+  }
+  .near-bank,
+  .far-bank {
+    height: 62%;
+  }
+}

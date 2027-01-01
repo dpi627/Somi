@@ -1,3 +1,4 @@
+import type { Island } from '../island/preferences'
 // The seam between Somi's React state and the three.js desk world. Eager code (App, the hotspot components, tests)
 // may import this file; it must never import three or anything under ./engine, which only loads through import().
 import type { ActivePanel, AppStatus, NoiseType, TrackId } from '../types/somi'
@@ -40,6 +41,7 @@ export interface RecordDragState {
 
 /** Everything the world draws, as one value. The world diffs consecutive states and animates toward the new one. */
 export interface WorldState {
+  readonly island: Island
   readonly status: AppStatus
   readonly reducedMotion: boolean
   /** `still` while the page is hidden: the render loop stops (the music does not). */
@@ -94,6 +96,8 @@ export interface DeskWorldOptions {
   /** The world creates its own canvas inside this element. */
   readonly container: HTMLElement
   readonly initialState: WorldState
+  /** Keep the canvas alive on loss. The owner replaces the world when its context returns. */
+  readonly onContext?: (lost: boolean) => void
 }
 
 export type DeskWorldFactory = (options: DeskWorldOptions) => DeskWorld

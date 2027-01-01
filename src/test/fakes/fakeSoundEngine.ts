@@ -1,6 +1,6 @@
 import type { SfxKind } from '../../audio/paperSfx'
-import type { SoundEngine, SoundEngineEvent } from '../../audio/soundEngine'
-import type { NoiseType, TrackId } from '../../types/somi'
+import type { PlayOptions, SoundEngine, SoundEngineEvent, SwitchTrackOptions } from '../../audio/soundEngine'
+import type { NoiseType, TrackId, TrackMode } from '../../types/somi'
 
 export class FakeSoundEngine implements SoundEngine {
   readonly playCalls: Array<{ trackId: TrackId; fadeInSec: number }> = []
@@ -16,6 +16,7 @@ export class FakeSoundEngine implements SoundEngine {
   disposed = false
 
   currentTrackId: TrackId | null = null
+  currentMode: TrackMode = 'sleep'
   isPlaying = false
   masterVolume = 0.65
   muted = false
@@ -27,7 +28,8 @@ export class FakeSoundEngine implements SoundEngine {
 
   private readonly listeners = new Set<(event: SoundEngineEvent) => void>()
 
-  async play(trackId: TrackId, options?: { fadeInSec?: number }): Promise<void> {
+  async play(trackId: TrackId, options?: PlayOptions): Promise<void> {
+    this.currentMode = options?.mode ?? 'sleep'
     const fadeInSec = options?.fadeInSec ?? 1.5
     this.playCalls.push({ trackId, fadeInSec })
     this.currentTrackId = trackId
@@ -48,7 +50,8 @@ export class FakeSoundEngine implements SoundEngine {
     this.emit({ type: 'paused' })
   }
 
-  async switchTrack(trackId: TrackId, options?: { crossfadeSec?: number }): Promise<void> {
+  async switchTrack(trackId: TrackId, options?: SwitchTrackOptions): Promise<void> {
+    this.currentMode = options?.mode ?? 'sleep'
     const crossfadeSec = options?.crossfadeSec ?? 1.5
     this.switchTrackCalls.push({ trackId, crossfadeSec })
     this.currentTrackId = trackId

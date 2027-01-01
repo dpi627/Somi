@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { TRACKS, trackIndex } from '../data/tracks'
 import type { TrackId } from '../types/somi'
 import type { BookPhase, TurnDirection } from './contract'
@@ -16,34 +16,24 @@ export function turnDirection(prev: TrackId, next: TrackId): TurnDirection {
  * the new scene. Under reduced motion the scene changes at once.
  */
 export function useSpreadTurn({ trackId, opened, reducedMotion }: { trackId: TrackId; opened: boolean; reducedMotion: boolean }) {
-  const [sceneId, setSceneId] = useState(trackId)
-  const [folding, setFolding] = useState(false)
-  const [turn, setTurn] = useState<TurnDirection>(1)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [spread, setSpread] = useState<{ sceneId: TrackId; turn: TurnDirection }>({ sceneId: trackId, turn: 1 })
+  const changed = trackId !== spread.sceneId
+  const turn = changed ? turnDirection(spread.sceneId, trackId) : spread.turn
+  const folding = changed && opened && !reducedMotion
 
   useEffect(() => {
-    if (trackId === sceneId) return
-    setTurn(turnDirection(sceneId, trackId))
-    if (reducedMotion || !opened) {
-      setSceneId(trackId)
+    if (!changed) return
+    const settle = () => setSpread({ sceneId: trackId, turn })
+    if (!folding) {
+      settle()
       return
     }
-    setFolding(true)
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      timer.current = null
-      setSceneId(trackId)
-      setFolding(false)
-    }, PAGE_FOLD_MS)
-  }, [trackId, sceneId, reducedMotion, opened])
+    // A new selection, closing the book or enabling reduced motion cancels this turn.
+    const timer = setTimeout(settle, PAGE_FOLD_MS)
+    return () => clearTimeout(timer)
+  }, [changed, folding, trackId, turn])
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current)
-    },
-    [],
-  )
-
+  const sceneId = folding ? spread.sceneId : trackId
   const phase: BookPhase = !opened ? 'closed' : folding ? 'folding' : 'standing'
   return useMemo(() => ({ sceneId, phase, turn }), [sceneId, phase, turn])
 }

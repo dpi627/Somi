@@ -1,4 +1,4 @@
-import type { NoiseType, TrackId } from '../types/somi'
+import type { NoiseType, TrackId, TrackMode } from '../types/somi'
 import type { SfxKind } from './paperSfx'
 
 export type SoundEngineEvent =
@@ -8,10 +8,20 @@ export type SoundEngineEvent =
   | { type: 'paused' }
   | { type: 'error'; message: string }
 
+export interface PlayOptions {
+  fadeInSec?: number
+  mode?: TrackMode
+}
+
+export interface SwitchTrackOptions {
+  crossfadeSec?: number
+  mode?: TrackMode
+}
+
 export interface SoundEngine {
-  play(trackId: TrackId, options?: { fadeInSec?: number }): Promise<void>
+  play(trackId: TrackId, options?: PlayOptions): Promise<void>
   pause(options?: { fadeOutSec?: number }): Promise<void>
-  switchTrack(trackId: TrackId, options?: { crossfadeSec?: number }): Promise<void>
+  switchTrack(trackId: TrackId, options?: SwitchTrackOptions): Promise<void>
   setMasterVolume(volume: number): void
   setMuted(muted: boolean): void
   setNoise(type: NoiseType, level: number): void

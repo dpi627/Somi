@@ -1,3 +1,4 @@
+import { Icon } from '../island/Icon'
 import type { TimerMinutes } from '../types/somi'
 import { clamp01 } from '../utils/colorAndMath'
 
@@ -18,6 +19,7 @@ export function coilBurnFraction(timerMinutes: TimerMinutes, remainingSeconds: n
 }
 
 interface MosquitoCoilProps {
+  work?: boolean
   timerMinutes: TimerMinutes
   remainingSeconds: number | null
   /** The coil only smoulders while the music plays. */
@@ -28,12 +30,17 @@ interface MosquitoCoilProps {
   onToggle: () => void
 }
 
-/**
- * The sleep timer as a green mosquito coil on a tin stand, drawn by the desk world: lit, its ember creeps from the
- * outer end toward the centre with the countdown, leaving pale ash, and a thread of smoke rises. How much ash there is
- * says how long is left; the time itself is only spoken to screen readers. Tapping it unfolds the timer strip.
- */
-export function MosquitoCoil({ timerMinutes, remainingSeconds, lit, isOpen, isDesktop, sleepComputerOnEnd, onToggle }: MosquitoCoilProps) {
+/** The timer displays the live countdown and opens duration selection. */
+export function MosquitoCoil({
+  work,
+  timerMinutes,
+  remainingSeconds,
+  lit,
+  isOpen,
+  isDesktop,
+  sleepComputerOnEnd,
+  onToggle,
+}: MosquitoCoilProps) {
   const displayValue = timerMinutes === null ? '∞' : formatRemainingTime(remainingSeconds ?? timerMinutes * 60)
   const burning = timerMinutes !== null && lit
 
@@ -43,14 +50,15 @@ export function MosquitoCoil({ timerMinutes, remainingSeconds, lit, isOpen, isDe
       data-timer-trigger="true"
       data-hotspot="coil"
       onClick={onToggle}
-      aria-label={'睡眠計時器 ' + displayValue}
+      aria-label={(work ? '工作計時器 ' : '睡眠計時器 ') + displayValue}
       aria-expanded={isOpen}
       aria-haspopup="dialog"
       aria-controls={isOpen ? 'somi-timer' : undefined}
       className="somi-hotspot bt-coil"
       data-burning={burning ? 'true' : undefined}
     >
-      <span className="sr-only">
+      <Icon name="timer" />
+      <span>
         <strong className="font-numeric">{displayValue}</strong>
         {isDesktop && sleepComputerOnEnd && (
           <span data-testid="desktop-sleep-indicator" role="img" aria-label="已啟用倒數結束後休眠" />

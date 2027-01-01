@@ -1,3 +1,4 @@
+import { Icon } from '../island/Icon'
 import type { NoiseType } from '../types/somi'
 
 export const NOISE_LABELS: Record<NoiseType, string> = { off: '關閉', pink: '粉紅噪音', brown: '布朗噪音' }
@@ -13,11 +14,7 @@ interface RetroFanProps {
   onToggle: () => void
 }
 
-/**
- * The soft noise bed as an old enamel desk fan with piano-key switches on its base, drawn by the desk world: the
- * pressed key shows off / pink / brown, a little amber pilot lamp lights when a bed is on, and the blades turn with
- * the level. Tapping it unfolds the noise strip.
- */
+/** Opens the noise mixer and indicates whether a noise layer is enabled. */
 export function RetroFan({ noiseType, open, onToggle }: RetroFanProps) {
   const on = noiseType !== 'off'
   return (
@@ -27,12 +24,14 @@ export function RetroFan({ noiseType, open, onToggle }: RetroFanProps) {
       data-hotspot="fan"
       onClick={onToggle}
       aria-label="柔和底噪微調"
+      title="柔和底噪微調"
       aria-description={NOISE_LABELS[noiseType]}
       aria-expanded={open}
       aria-haspopup="dialog"
       aria-controls={open ? 'somi-noise' : undefined}
       className="somi-hotspot bt-fan"
     >
+      <Icon name="mix" />
       {on && <span data-testid="noise-active-indicator" aria-hidden="true" />}
     </button>
   )

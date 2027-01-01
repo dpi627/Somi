@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
-import { TRACKS, trackLabel } from '../data/tracks'
+import { tracksFor, trackLabel } from '../data/tracks'
 import { TAP_SLOP_PX } from '../hooks/useSwipeGesture'
 import type { RecordDragState } from '../scene3d/contract'
-import type { TrackId } from '../types/somi'
+import type { TrackId, TrackMode } from '../types/somi'
 
 interface RecordCrateProps {
+  mode: TrackMode
   activeTrackId: TrackId
   /** The platter: dropping a record over it plays the record. */
   targetRef: RefObject<HTMLElement | null>
@@ -39,12 +40,16 @@ export function isOverTarget(target: Element | null, x: number, y: number): bool
   return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
 }
 
-/**
- * A kraft-paper crate of five record sleeves at the foot of the desk, drawn by the desk world; these are its
- * hotspots. Tap a sleeve to choose its record (it swaps onto the platter, crossfading if music is playing); drag a
- * sleeve's record onto the platter to choose and play it.
- */
-export function RecordCrate({ activeTrackId, targetRef, onSelect, onDrop, onDragOverTarget, onDragChange }: RecordCrateProps) {
+/** Select a portrait to change tracks or drag it to the play button to start. */
+export function RecordCrate({
+  mode,
+  activeTrackId,
+  targetRef,
+  onSelect,
+  onDrop,
+  onDragOverTarget,
+  onDragChange,
+}: RecordCrateProps) {
   const [drag, setDrag] = useState<DragState | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const suppressClick = useRef(false)
@@ -70,7 +75,16 @@ export function RecordCrate({ activeTrackId, targetRef, onSelect, onDrop, onDrag
   const onPointerDown = (id: TrackId) => (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 || event.isPrimary === false || dragRef.current) return
     suppressClick.current = false
-    update({ id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, lifted: false, over: false })
+    update({
+      id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      lifted: false,
+      over: false,
+    })
     try {
       event.currentTarget.setPointerCapture?.(event.pointerId)
     } catch {
@@ -104,7 +118,7 @@ export function RecordCrate({ activeTrackId, targetRef, onSelect, onDrop, onDrag
   return (
     <div className="bt-crate">
       <div role="group" aria-label="唱片箱" className="bt-sleeves">
-        {TRACKS.map((track) => {
+        {tracksFor(mode).map((track) => {
           const active = track.id === activeTrackId
           const lifted = drag?.lifted && drag.id === track.id
           return (
@@ -117,6 +131,7 @@ export function RecordCrate({ activeTrackId, targetRef, onSelect, onDrop, onDrag
               data-active={active ? 'true' : undefined}
               data-dragging={lifted ? 'true' : undefined}
               aria-label={trackLabel(track)}
+              title={track.title + ' · ' + track.mood}
               aria-pressed={active}
               onPointerDown={onPointerDown(track.id)}
               onPointerMove={onPointerMove}
@@ -129,7 +144,10 @@ export function RecordCrate({ activeTrackId, targetRef, onSelect, onDrop, onDrag
                 }
                 onSelect(track.id)
               }}
-            />
+            >
+              <img src={`./friends/${track.id}.png`} draggable={false} alt="" />
+              <span>{track.title}</span>
+            </button>
           )
         })}
       </div>

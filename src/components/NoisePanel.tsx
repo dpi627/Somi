@@ -65,7 +65,7 @@ export function NoisePanel({
           disabled={isOff}
           onChange={onNoiseLevelChange}
         />
-        <p className="somi-secondary">由主音量統一控制整體大小</p>
+        <p className="somi-secondary">由主音量統一控制整體大小。請先調低音量，睡前建議設定計時。</p>
       </div>
     </ResponsiveOverlay>
   )

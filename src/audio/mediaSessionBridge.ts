@@ -32,7 +32,6 @@ type KeepAliveAudioElement = HTMLAudioElement & {
 
 type SupportedMediaAction = 'play' | 'pause' | 'previoustrack' | 'nexttrack'
 
-const ALBUM_TITLE = 'Somi 夜間助眠陪伴'
 const ARTWORK: MediaImage[] = [
   { src: './icons/icon-192.png', sizes: '192x192', type: 'image/png' },
   { src: './icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -234,7 +233,7 @@ export function createMediaSessionBridge(handlers: MediaSessionHandlers): MediaS
           mediaSession.metadata = new MediaMetadata({
             title: `Somi — ${track.title}`,
             artist: `${track.animal} · ${track.subtitle}`,
-            album: ALBUM_TITLE,
+            album: track.mode === 'focus' ? 'Somi 工作專注' : 'Somi 夜間助眠陪伴',
             artwork: ARTWORK,
           })
         } catch {

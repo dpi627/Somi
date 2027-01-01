@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMediaSessionBridge } from './mediaSessionBridge'
-import { TRACK_BY_ID } from '../data/tracks'
+import { TRACK_BY_ID, trackFor } from '../data/tracks'
 
 interface MockMediaMetadataInit {
   title?: string
@@ -178,6 +178,10 @@ describe('MediaSessionBridge', () => {
     expect(mediaSessionMock.playbackState).toBe('paused')
     expect(mediaSessionMock.metadata?.title).toBe('Somi — 月光潮汐')
     expect(mediaSessionMock.metadata?.artist).toBe('台灣白海豚 · Moon Tide')
+
+    bridge.sync({ track: trackFor('moon-tide', 'focus'), isPlaying: true })
+    expect(mediaSessionMock.metadata?.title).toBe('Somi — 海島電台')
+    expect(mediaSessionMock.metadata?.album).toBe('Somi 工作專注')
 
     bridge.dispose()
   })

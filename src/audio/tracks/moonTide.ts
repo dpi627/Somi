@@ -40,6 +40,7 @@ export function createMoonTideTrack(): TrackSource {
   return new ScoreTrackSource({
     id: 'moon-tide',
     score: MOON_TIDE_SCORE,
+    trim: 0.78,
     drone: { midi: [27, 34], level: 0.035 },
     bed: [{ kind: 'tide', level: 1 }],
     hall: { duration: 4.2, wet: 0.45, lpHz: 1600 },

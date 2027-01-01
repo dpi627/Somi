@@ -88,4 +88,63 @@ describe('SomiApp desk world and hotspots', () => {
     expect(soundEngine.playCalls).toEqual([{ trackId: 'cloud-forest', fadeInSec: 1.5 }])
     warn.mockRestore()
   })
+
+  it('keeps paper controls live through context loss, then rebuilds once from the latest state', async () => {
+    const { user, soundEngine, unmount } = renderApp()
+    const old = getWorld()
+    const layout = new Map<HotspotId, ScreenRect>([['platter', { left: 50, top: 100, width: 150, height: 120, depth: 40 }]])
+    act(() => old.emitLayout(layout))
+    await user.click(getPlatter())
+    expect(getPlatter()).toHaveAttribute('data-placed')
+
+    act(() => old.options.onContext?.(true))
+    expect(shell()).toHaveAttribute('data-world', 'unavailable')
+    expect(soundEngine.pauseCalls).toEqual([])
+    act(() => old.emitLayout(layout))
+    expect(getPlatter()).not.toHaveAttribute('data-placed')
+    expect(getPlatter().style.width).toBe('')
+    expect(getPlatter().style.zIndex).toBe('')
+
+    await user.keyboard('m')
+    expect(old.state.turntable.muted).toBe(false)
+    act(() => old.options.onContext?.(false))
+    const rebuilt = getWorld()
+    expect(old.disposed).toBe(true)
+    expect(rebuilt.options.initialState).toMatchObject({ status: 'playing', turntable: { muted: true } })
+    expect(shell()).toHaveAttribute('data-world', 'ready')
+    expect(soundEngine.playCalls).toHaveLength(1)
+    expect(soundEngine.pauseCalls).toEqual([])
+
+    act(() => {
+      old.options.onContext?.(true)
+      old.options.onContext?.(false)
+      rebuilt.options.onContext?.(false)
+      rebuilt.emitLayout(layout)
+    })
+    expect(FakeDeskWorld.instances).toHaveLength(2)
+    expect(getPlatter().style.width).toBe('150px')
+
+    act(() => rebuilt.options.onContext?.(true))
+    unmount()
+    rebuilt.options.onContext?.(false)
+    expect(rebuilt.disposed).toBe(true)
+    expect(FakeDeskWorld.instances).toHaveLength(2)
+  })
+
+  it('leaves the paper controls usable if rebuilding the WebGL world fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { user, soundEngine } = renderApp((options) => {
+      if (FakeDeskWorld.instances.length) throw new Error('WebGL is still unavailable')
+      return FakeDeskWorld.factory(options)
+    })
+    const world = getWorld()
+    act(() => {
+      world.options.onContext?.(true)
+      world.options.onContext?.(false)
+    })
+    expect(world.disposed).toBe(true)
+    expect(shell()).toHaveAttribute('data-world', 'unavailable')
+    await user.click(getPlatter())
+    expect(soundEngine.playCalls).toHaveLength(1)
+  })
 })

@@ -38,7 +38,7 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
 
     // Acoustic principles summary
     expect(dialog).toHaveTextContent('≤ 4 kHz')
-    expect(dialog).toHaveTextContent('統一響度')
+    expect(dialog).toHaveTextContent('動態壓縮')
     expect(dialog).toHaveTextContent('平滑淡')
     expect(dialog).toHaveTextContent('粉紅')
     expect(dialog).toHaveTextContent('布朗')

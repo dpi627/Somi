@@ -26,6 +26,7 @@ export interface UseZenModeOptions {
   isPlaying: boolean
   activePanel: ActivePanel
   timeoutMs?: number
+  auto?: boolean
 }
 
 export interface UseZenModeResult {
@@ -39,6 +40,7 @@ export interface UseZenModeResult {
 export function useZenMode({
   isPlaying,
   activePanel,
+  auto = true,
   timeoutMs = ZEN_IDLE_TIMEOUT_MS,
 }: UseZenModeOptions): UseZenModeResult {
   const [isZen, setIsZen] = useState(false)
@@ -54,11 +56,12 @@ export function useZenMode({
 
   const scheduleIdleTimer = useCallback(() => {
     clearIdleTimer()
+    if (!auto) return
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null
       setIsZen(true)
     }, timeoutMs)
-  }, [clearIdleTimer, timeoutMs])
+  }, [auto, clearIdleTimer, timeoutMs])
 
   const toggleZen = useCallback(() => {
     if (!canAutoZen) return

@@ -1,0 +1,471 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T01:11:19.402Z",
+  "title": "Somi 設計系統",
+  "extensions": {
+    "colorMeta": {
+      "teal": {
+        "role": "primary",
+        "displayName": "深湖綠",
+        "tonalRamp": [
+          "oklch(15% 0.0178 183.6)",
+          "oklch(26% 0.0383 183.6)",
+          "oklch(38% 0.0606 183.6)",
+          "oklch(49% 0.0776 183.6)",
+          "oklch(61% 0.0892 183.6)",
+          "oklch(72% 0.0767 183.6)",
+          "oklch(84% 0.0499 183.6)",
+          "oklch(95% 0.0187 183.6)"
+        ]
+      },
+      "mint": {
+        "role": "primary",
+        "displayName": "薄荷綠",
+        "tonalRamp": [
+          "oklch(15% 0.0243 172.6)",
+          "oklch(26% 0.0523 172.6)",
+          "oklch(38% 0.0826 172.6)",
+          "oklch(49% 0.1057 172.6)",
+          "oklch(61% 0.1215 172.6)",
+          "oklch(72% 0.1045 172.6)",
+          "oklch(84% 0.0681 172.6)",
+          "oklch(95% 0.0255 172.6)"
+        ]
+      },
+      "coral": {
+        "role": "secondary",
+        "displayName": "珊瑚橘",
+        "tonalRamp": [
+          "oklch(15% 0.0380 32.0)",
+          "oklch(26% 0.0817 32.0)",
+          "oklch(38% 0.1291 32.0)",
+          "oklch(49% 0.1652 32.0)",
+          "oklch(61% 0.1899 32.0)",
+          "oklch(72% 0.1633 32.0)",
+          "oklch(84% 0.1063 32.0)",
+          "oklch(95% 0.0399 32.0)"
+        ]
+      },
+      "honey": {
+        "role": "secondary",
+        "displayName": "蜂蜜黃",
+        "tonalRamp": [
+          "oklch(15% 0.0296 72.6)",
+          "oklch(26% 0.0637 72.6)",
+          "oklch(38% 0.1007 72.6)",
+          "oklch(49% 0.1288 72.6)",
+          "oklch(61% 0.1480 72.6)",
+          "oklch(72% 0.1273 72.6)",
+          "oklch(84% 0.0829 72.6)",
+          "oklch(95% 0.0311 72.6)"
+        ]
+      },
+      "star": {
+        "role": "secondary",
+        "displayName": "星星金",
+        "tonalRamp": [
+          "oklch(15% 0.0318 89.2)",
+          "oklch(26% 0.0684 89.2)",
+          "oklch(38% 0.1082 89.2)",
+          "oklch(49% 0.1385 89.2)",
+          "oklch(61% 0.1592 89.2)",
+          "oklch(72% 0.1369 89.2)",
+          "oklch(84% 0.0891 89.2)",
+          "oklch(95% 0.0334 89.2)"
+        ]
+      },
+      "sky": {
+        "role": "tertiary",
+        "displayName": "春日天藍",
+        "tonalRamp": [
+          "oklch(15% 0.0223 226.0)",
+          "oklch(26% 0.0479 226.0)",
+          "oklch(38% 0.0758 226.0)",
+          "oklch(49% 0.0970 226.0)",
+          "oklch(61% 0.1115 226.0)",
+          "oklch(72% 0.0959 226.0)",
+          "oklch(84% 0.0624 226.0)",
+          "oklch(95% 0.0234 226.0)"
+        ]
+      },
+      "dusk": {
+        "role": "tertiary",
+        "displayName": "暮紫",
+        "tonalRamp": [
+          "oklch(15% 0.0197 293.9)",
+          "oklch(26% 0.0424 293.9)",
+          "oklch(38% 0.0670 293.9)",
+          "oklch(49% 0.0858 293.9)",
+          "oklch(61% 0.0986 293.9)",
+          "oklch(72% 0.0848 293.9)",
+          "oklch(84% 0.0552 293.9)",
+          "oklch(95% 0.0207 293.9)"
+        ]
+      },
+      "night": {
+        "role": "tertiary",
+        "displayName": "星夜藍",
+        "tonalRamp": [
+          "oklch(15% 0.0190 270.5)",
+          "oklch(26% 0.0408 270.5)",
+          "oklch(38% 0.0645 270.5)",
+          "oklch(49% 0.0826 270.5)",
+          "oklch(61% 0.0949 270.5)",
+          "oklch(72% 0.0816 270.5)",
+          "oklch(84% 0.0531 270.5)",
+          "oklch(95% 0.0199 270.5)"
+        ]
+      },
+      "focus": {
+        "role": "tertiary",
+        "displayName": "焦點靛藍",
+        "tonalRamp": [
+          "oklch(15% 0.0180 256.0)",
+          "oklch(26% 0.0388 256.0)",
+          "oklch(38% 0.0613 256.0)",
+          "oklch(49% 0.0784 256.0)",
+          "oklch(61% 0.0901 256.0)",
+          "oklch(72% 0.0775 256.0)",
+          "oklch(84% 0.0505 256.0)",
+          "oklch(95% 0.0189 256.0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "可可棕",
+        "tonalRamp": [
+          "oklch(15% 0.0106 47.2)",
+          "oklch(26% 0.0228 47.2)",
+          "oklch(38% 0.0360 47.2)",
+          "oklch(49% 0.0461 47.2)",
+          "oklch(61% 0.0530 47.2)",
+          "oklch(72% 0.0456 47.2)",
+          "oklch(84% 0.0297 47.2)",
+          "oklch(95% 0.0111 47.2)"
+        ]
+      },
+      "tint": {
+        "role": "neutral",
+        "displayName": "烤杏仁棕",
+        "tonalRamp": [
+          "oklch(15% 0.0117 62.1)",
+          "oklch(26% 0.0252 62.1)",
+          "oklch(38% 0.0398 62.1)",
+          "oklch(49% 0.0509 62.1)",
+          "oklch(61% 0.0585 62.1)",
+          "oklch(72% 0.0503 62.1)",
+          "oklch(84% 0.0328 62.1)",
+          "oklch(95% 0.0123 62.1)"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "奶油白",
+        "tonalRamp": [
+          "oklch(15% 0.0049 91.6)",
+          "oklch(26% 0.0105 91.6)",
+          "oklch(38% 0.0166 91.6)",
+          "oklch(49% 0.0213 91.6)",
+          "oklch(61% 0.0245 91.6)",
+          "oklch(72% 0.0210 91.6)",
+          "oklch(84% 0.0137 91.6)",
+          "oklch(95% 0.0051 91.6)"
+        ]
+      },
+      "oat": {
+        "role": "neutral",
+        "displayName": "燕麥米",
+        "tonalRamp": [
+          "oklch(15% 0.0086 89.4)",
+          "oklch(26% 0.0184 89.4)",
+          "oklch(38% 0.0291 89.4)",
+          "oklch(49% 0.0372 89.4)",
+          "oklch(61% 0.0428 89.4)",
+          "oklch(72% 0.0368 89.4)",
+          "oklch(84% 0.0239 89.4)",
+          "oklch(95% 0.0090 89.4)"
+        ]
+      },
+      "toast": {
+        "role": "neutral",
+        "displayName": "烘烤棕",
+        "tonalRamp": [
+          "oklch(15% 0.0138 60.0)",
+          "oklch(26% 0.0297 60.0)",
+          "oklch(38% 0.0470 60.0)",
+          "oklch(49% 0.0601 60.0)",
+          "oklch(61% 0.0691 60.0)",
+          "oklch(72% 0.0594 60.0)",
+          "oklch(84% 0.0387 60.0)",
+          "oklch(95% 0.0145 60.0)"
+        ]
+      },
+      "linen": {
+        "role": "neutral",
+        "displayName": "淺米白",
+        "tonalRamp": [
+          "oklch(15% 0.0038 93.7)",
+          "oklch(26% 0.0081 93.7)",
+          "oklch(38% 0.0128 93.7)",
+          "oklch(49% 0.0164 93.7)",
+          "oklch(61% 0.0189 93.7)",
+          "oklch(72% 0.0162 93.7)",
+          "oklch(84% 0.0106 93.7)",
+          "oklch(95% 0.0040 93.7)"
+        ]
+      },
+      "ivory": {
+        "role": "neutral",
+        "displayName": "象牙白",
+        "tonalRamp": [
+          "oklch(15% 0.0058 102.7)",
+          "oklch(26% 0.0124 102.7)",
+          "oklch(38% 0.0196 102.7)",
+          "oklch(49% 0.0250 102.7)",
+          "oklch(61% 0.0288 102.7)",
+          "oklch(72% 0.0248 102.7)",
+          "oklch(84% 0.0161 102.7)",
+          "oklch(95% 0.0060 102.7)"
+        ]
+      },
+      "sand": {
+        "role": "neutral",
+        "displayName": "淺沙色",
+        "tonalRamp": [
+          "oklch(15% 0.0084 87.4)",
+          "oklch(26% 0.0180 87.4)",
+          "oklch(38% 0.0285 87.4)",
+          "oklch(49% 0.0364 87.4)",
+          "oklch(61% 0.0419 87.4)",
+          "oklch(72% 0.0360 87.4)",
+          "oklch(84% 0.0234 87.4)",
+          "oklch(95% 0.0088 87.4)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Somi 字標",
+        "purpose": "品牌字標保留圓角、嫩芽、淺色外框與微微上揚的角度。"
+      },
+      "headline": {
+        "displayName": "面板標題",
+        "purpose": "用於場景設定、我的旅伴與播放相關的面板。"
+      },
+      "title": {
+        "displayName": "中文曲名",
+        "purpose": "播放器第一行，手機直向縮至 17px。"
+      },
+      "subtitle": {
+        "displayName": "英文曲名",
+        "purpose": "播放器第二行，以較淺的棕色標示。"
+      },
+      "body": {
+        "displayName": "面板內文",
+        "purpose": "說明、快捷鍵與較長的段落。"
+      },
+      "story": {
+        "displayName": "故事內文",
+        "purpose": "書頁上方短篇故事採用稍緊的行距。"
+      },
+      "label": {
+        "displayName": "設定選項",
+        "purpose": "時光、季節、底噪與計時長度共用。"
+      },
+      "track": {
+        "displayName": "動物圖示下方的曲名",
+        "purpose": "用於桌面版的五個曲目按鈕。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "ledge",
+        "value": "inset 0 -4px 1px #efce95,inset 0 3px 2px #fffef8,0 5px 10px #75502929,0 10px 23px #66512a12",
+        "purpose": "專輯切換、播放器、旅伴、場景設定、故事與面板共用的亮邊和暖色投影。"
+      },
+      {
+        "name": "play",
+        "value": "inset 0 2px 3px #ffd090,inset 0 -6px 1px #d3492e,0 5px 9px #dc582b45",
+        "purpose": "讓播放鍵從底座凸起，底緣比一般選項厚。"
+      },
+      {
+        "name": "track-selected",
+        "value": "0 0 0 3px #0b8b71,0 6px 10px #3075564d",
+        "purpose": "目前曲目的動物肖像放大並加上綠色外圈。"
+      },
+      {
+        "name": "option-selected",
+        "value": "inset 0 -3px 1px #115e54",
+        "purpose": "深湖綠設定選項的下緣。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "200ms cubic-bezier(.2,.9,.36,1)",
+        "purpose": "按鍵浮起或按下後回彈。"
+      },
+      {
+        "name": "panel",
+        "value": "240ms cubic-bezier(.2,.8,.36,1)",
+        "purpose": "桌面面板由下往上浮現。"
+      },
+      {
+        "name": "sheet",
+        "value": "240ms ease-out",
+        "purpose": "手機面板從下方滑入。"
+      },
+      {
+        "name": "record",
+        "value": "14s linear infinite",
+        "purpose": "播放時轉動桌面播放器的唱片。"
+      },
+      {
+        "name": "clouds",
+        "value": "26s ease-in-out infinite alternate",
+        "purpose": "天空的雲層緩慢往返。"
+      },
+      {
+        "name": "dim",
+        "value": "2.5s ease",
+        "purpose": "睡眠專輯靜置後淡入暗色遮罩。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-options-max-width",
+        "value": "360px"
+      },
+      {
+        "name": "landscape-min-width",
+        "value": "550px"
+      },
+      {
+        "name": "mobile-max-width",
+        "value": "767px"
+      },
+      {
+        "name": "compact-desktop-max-width",
+        "value": "857px"
+      },
+      {
+        "name": "wide-player-min-width",
+        "value": "960px"
+      },
+      {
+        "name": "touch-sheet-max-height",
+        "value": "480px"
+      },
+      {
+        "name": "landscape-max-height",
+        "value": "600px"
+      },
+      {
+        "name": "compact-max-height",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "播放鍵",
+      "kind": "button",
+      "refersTo": "button-play",
+      "description": "按一下就能開始播放目前選取的樂曲。",
+      "html": "<button type=\"button\" class=\"ds-play\" aria-label=\"播放\" aria-pressed=\"false\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" d=\"M6 4q0-2 2-1l13 8q1 1 0 2L8 21q-2 1-2-1Z\"/></svg></button>",
+      "css": ".ds-play{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer;border:none;padding:0;font-family:Fredoka Variable, PingFang TC, Microsoft JhengHei, Noto Sans TC, sans-serif;font-weight:700;transition:transform .2s cubic-bezier(.2,.9,.36,1);width:70px;height:70px;padding-bottom:5px;border-radius:55px;background:linear-gradient(#fa6349,#e05736 20%,#d5492e 78%);color:#fffde7;box-shadow:inset 0 2px 3px #ffd090,inset 0 -6px 1px #d3492e,0 5px 9px #dc582b45}.ds-play:focus-visible{outline:3px solid #234776;outline-offset:3px}@media(hover:hover){.ds-play:hover{transform:translateY(-3px)}}.ds-play:active{transform:translateY(2px) scale(.94)}@media(prefers-reduced-motion:reduce){.ds-play,.ds-play svg{transition:none!important}}.ds-play svg{width:30px;height:30px;filter:drop-shadow(0 2px 1px #af422455)}"
+    },
+    {
+      "name": "場景設定",
+      "kind": "button",
+      "refersTo": "button-settings",
+      "description": "齒輪按鈕開啟時光與季節設定。",
+      "html": "<button type=\"button\" class=\"ds-settings\" aria-label=\"場景設定\" aria-haspopup=\"dialog\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2h4l.7 2.4 2 .95 2.41-.6 2.12 3.74-1.75 1.84v3.34l1.75 1.84-2.12 3.74-2.41-.6-2 .95L14 22h-4l-.7-2.4-2-.95-2.41.6-2.12-3.74 1.75-1.84v-3.34L2.77 8.49l2.12-3.74 2.41.6 2-.95Z\"/><circle cx=\"12\" cy=\"12\" r=\"3.5\"/></svg></button>",
+      "css": ".ds-settings{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer;border:none;padding:0;font-family:Fredoka Variable, PingFang TC, Microsoft JhengHei, Noto Sans TC, sans-serif;font-weight:700;transition:transform .2s cubic-bezier(.2,.9,.36,1);width:54px;height:54px;padding-bottom:4px;border-radius:50%;background:var(--cream,#fff9e7);color:var(--ink,#563626);box-shadow:var(--ledge,inset 0 -4px 1px #efce95,inset 0 3px 2px #fffef8,0 5px 10px #75502929,0 10px 23px #66512a12)}.ds-settings:focus-visible{outline:3px solid #234776;outline-offset:3px}@media(hover:hover){.ds-settings:hover{transform:translateY(-3px)}}.ds-settings:active{transform:translateY(2px) scale(.94)}@media(prefers-reduced-motion:reduce){.ds-settings,.ds-settings svg{transition:none!important}}.ds-settings svg{width:27px;height:27px;transition:rotate .35s}.ds-settings:hover svg{rotate:35deg}"
+    },
+    {
+      "name": "專輯切換",
+      "kind": "nav",
+      "refersTo": "album-switch",
+      "description": "睡眠和工作各自搭配圖示、文字與按下狀態。",
+      "html": "<div class=\"ds-album\" role=\"group\" aria-label=\"音樂模式\"><button type=\"button\" aria-pressed=\"true\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" d=\"M16 20A9 9 0 0 1 9 3a9 9 0 0 0 12 12q-1 3-5 5Z\"/><path d=\"M17 3v6M14 6h6\"/></svg>睡眠</button><button type=\"button\" aria-pressed=\"false\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M2 20h20M9 9l-2 2 2 2m6-4 2 2-2 2\"/></svg>工作</button></div>",
+      "css": ".ds-album{display:inline-flex;gap:3px;padding:6px 6px 9px;background:var(--cream,#fff9e7);box-shadow:var(--ledge,inset 0 -4px 1px #efce95,inset 0 3px 2px #fffef8,0 5px 10px #75502929,0 10px 23px #66512a12);border-radius:60px}.ds-album button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer;border:none;padding:0;font-family:Fredoka Variable, PingFang TC, Microsoft JhengHei, Noto Sans TC, sans-serif;font-weight:700;transition:transform .2s cubic-bezier(.2,.9,.36,1);background:transparent;border-radius:50px;gap:8px;width:107px;font-size:17px;letter-spacing:.04em;color:var(--tint,#806044)}.ds-album button:focus-visible{outline:3px solid #234776;outline-offset:3px}@media(hover:hover){.ds-album button:hover{transform:translateY(-3px)}}.ds-album button:active{transform:translateY(2px) scale(.94)}@media(prefers-reduced-motion:reduce){.ds-album button,.ds-album button svg{transition:none!important}}.ds-album button[aria-pressed=true]{background:linear-gradient(#138072,#08776c);color:#fffce6;box-shadow:inset 0 -3px 1px #10695d}.ds-album button:first-child[aria-pressed=true] svg{color:#ffe47c}.ds-album button:last-child[aria-pressed=true]{background:linear-gradient(#ffdb68,#ffb448);box-shadow:inset 0 -3px 1px #efa12f;color:#6d3b21}"
+    },
+    {
+      "name": "可選時光",
+      "kind": "chip",
+      "refersTo": "option",
+      "description": "未選項目使用燕麥米底色與深棕字。",
+      "html": "<button type=\"button\" class=\"ds-option\" aria-pressed=\"false\">黃昏</button>",
+      "css": ".ds-option{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer;border:none;padding:0;font-family:Fredoka Variable, PingFang TC, Microsoft JhengHei, Noto Sans TC, sans-serif;font-weight:700;transition:transform .2s cubic-bezier(.2,.9,.36,1);width:98px;font-size:15px;line-height:1.5;border-radius:16px;padding:8px 2px;background:#f4e8c9;color:#674222;box-shadow:inset 0 -3px 1px #e1ca9a}.ds-option:focus-visible{outline:3px solid #234776;outline-offset:3px}@media(hover:hover){.ds-option:hover{transform:translateY(-3px)}}.ds-option:active{transform:translateY(2px) scale(.94)}@media(prefers-reduced-motion:reduce){.ds-option,.ds-option svg{transition:none!important}}"
+    },
+    {
+      "name": "已選時光",
+      "kind": "chip",
+      "refersTo": "option-selected",
+      "description": "深湖綠顯示目前套用的時光。",
+      "html": "<button type=\"button\" class=\"ds-selected\" aria-pressed=\"true\">晴日</button>",
+      "css": ".ds-selected{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer;border:none;padding:0;font-family:Fredoka Variable, PingFang TC, Microsoft JhengHei, Noto Sans TC, sans-serif;font-weight:700;transition:transform .2s cubic-bezier(.2,.9,.36,1);width:98px;font-size:15px;line-height:1.5;border-radius:16px;padding:8px 2px;background:var(--teal,#08776c);color:#fffbed;box-shadow:inset 0 -3px 1px #115e54}.ds-selected:focus-visible{outline:3px solid #234776;outline-offset:3px}@media(hover:hover){.ds-selected:hover{transform:translateY(-3px)}}.ds-selected:active{transform:translateY(2px) scale(.94)}@media(prefers-reduced-motion:reduce){.ds-selected,.ds-selected svg{transition:none!important}}"
+    },
+    {
+      "name": "倒數計時",
+      "kind": "button",
+      "refersTo": "timer",
+      "description": "等寬數字顯示剩餘時間，倒數或開啟面板時底色轉為淺綠。",
+      "html": "<button type=\"button\" class=\"ds-timer\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-label=\"睡眠計時器 30:00\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"13\" r=\"8.4\"/><path d=\"M12 9v4l3 2M10 2h4m5 4 1.5-1.5\"/></svg><strong>30:00</strong></button>",
+      "css": ".ds-timer{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer;border:none;padding:0;font-family:Fredoka Variable, PingFang TC, Microsoft JhengHei, Noto Sans TC, sans-serif;font-weight:700;transition:transform .2s cubic-bezier(.2,.9,.36,1);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;gap:6px;min-width:101px;border-radius:55px;color:var(--ink,#563626);padding:0 12px;background:#f6e9cb}.ds-timer:focus-visible{outline:3px solid #234776;outline-offset:3px}@media(hover:hover){.ds-timer:hover{transform:translateY(-3px)}}.ds-timer:active{transform:translateY(2px) scale(.94)}@media(prefers-reduced-motion:reduce){.ds-timer,.ds-timer svg{transition:none!important}}.ds-timer[aria-expanded=true],.ds-timer[data-burning]{color:#066654;background:#d0f1dc}"
+    },
+    {
+      "name": "底噪比例",
+      "kind": "input",
+      "refersTo": "noise-range",
+      "description": "在細軌道上拖動珊瑚橘圓鈕，也可用鍵盤調整。",
+      "html": "<input type=\"range\" min=\"0\" max=\"100\" step=\"1\" value=\"40\" class=\"ds-noise\" aria-label=\"底噪疊加比例\">",
+      "css": ".ds-noise{appearance:none;cursor:pointer;width:100%;height:44px;accent-color:var(--teal,#08776c);background:linear-gradient(to right,var(--teal,#08776c) var(--somi-range-fill,40%),#dbc598 var(--somi-range-fill,40%)) center / 100% 9px no-repeat;border-radius:22px}.ds-noise::-webkit-slider-thumb{appearance:none;width:25px;height:25px;border-radius:50%;background:#ff845e;box-shadow:inset 0 -3px 1px #d3492e,0 2px 4px #88571c3d}.ds-noise:disabled{opacity:.5;cursor:default}.ds-noise:focus-visible{outline:3px solid #234776;outline-offset:3px}"
+    },
+    {
+      "name": "動物故事",
+      "kind": "card",
+      "refersTo": "story",
+      "description": "顯示動物、棲地、當前專輯的故事與收集進度。",
+      "html": "<div class=\"ds-story\" role=\"status\"><strong>台灣黑熊 · 阿里山</strong><p>小熊把最後一片雲拉到肩上，整座山跟著打了個呵欠。</p><small><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12 2 3.2 6.25L22 9.4l-4.93 4.9 1.11 6.85L12 18l-6.18 3.15 1.11-6.85L2 9.4l6.8-1.15Z\" fill=\"#ffcf41\" stroke=\"#e89634\"/></svg>米米兔收集了 1 / 5 顆星</small></div>",
+      "css": ".ds-story{width:min(298px,100% - 44px);font-family:Fredoka Variable, PingFang TC, Microsoft JhengHei, Noto Sans TC, sans-serif;color:var(--ink,#563626);line-height:1.5;background:var(--cream,#fff9e7);border-radius:28px;box-shadow:var(--ledge,inset 0 -4px 1px #efce95,inset 0 3px 2px #fffef8,0 5px 10px #75502929,0 10px 23px #66512a12);padding:15px 22px 17px;text-align:center}.ds-story strong{color:var(--teal,#08776c);font-size:16px}.ds-story p{font-size:15px;line-height:1.65;margin:4px 0;text-wrap:pretty}.ds-story small{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.ds-story svg{width:17px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "雲上的立體書",
+    "overview": "Somi 的書頁有厚度，書脊微微下陷，金色書角露在草地外。台灣黑熊坐在檜林小屋前，身邊是讀者選的旅伴。遠處有雲、太陽和熱氣球，近處是伸手就能按的播放鍵。\n\n每一頁都畫出一個生活片段。從「雲海檜林」切到「森林程式」，小熊睜開眼睛，拿出筆電，身旁多了一疊書和一筒彩色鉛筆。兩個場景共用同一間小屋，讀者一眼就能認出自己還在阿里山。",
+    "keyCharacteristics": [
+      "讓每一頁的主角、旅伴與地景構成完整的 3D 小世界。",
+      "把曲目畫成圓形動物肖像，讓選曲和翻頁指向同一隻動物。",
+      "用奶油色底座和有厚度的按鍵，讓播放控制在四季和日夜之間都容易辨認。"
+    ],
+    "rules": [
+      {
+        "name": "專輯與天色各自獨立",
+        "body": "切換專輯保留時光和季節。即使在冬天的星夜，工作鍵仍亮起蜂蜜黃，旅伴和書上的積雪也都留在原處。",
+        "section": "colors"
+      },
+      {
+        "name": "曲名始終可讀",
+        "body": "短螢幕可以收起肖像下的文字，播放器仍要保留當前曲目的中英文名稱。",
+        "section": "typography"
+      },
+      {
+        "name": "按鍵有厚度",
+        "body": "底座的上緣接光，下緣留陰影。按下時讓按鍵往下沉，放開後回到原位。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "用同一頁的睡眠、工作畫面對照，檢查動物、道具、曲名與專輯選取狀態。",
+      "在手機直向和橫向各試一次選曲、播放與調音量，確認書籤和播放鍵都能點到。",
+      "讓讀者用鍵盤開啟故事與設定，關閉面板後將焦點送回原來的按鈕。"
+    ],
+    "donts": [
+      "勿在首次播放前要求翻開封面、選角色或完成收集任務。",
+      "勿把切換睡眠專輯等同於切換星夜，也勿用整頁變暗表示選到了睡眠曲。",
+      "勿讓拖曳成為唯一操作方式，或讓 3D 載入失敗擋住播放器。"
+    ]
+  }
+}

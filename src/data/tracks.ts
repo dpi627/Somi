@@ -1,4 +1,4 @@
-import type { LegacyTrackId, TrackId, TrackMetadata } from '../types/somi'
+import type { LegacyTrackId, TrackId, TrackMetadata, TrackMode } from '../types/somi'
 
 /**
  * The five sleep records. Each one is a Taiwanese night habitat with a cute endemic animal asleep in it,
@@ -68,6 +68,44 @@ export const TRACK_BY_ID = Object.fromEntries(TRACKS.map((track) => [track.id, t
   TrackId,
   TrackMetadata
 >
+
+// Both albums visit the same five places. Keeping the page ID stable preserves bookmarks.
+const FOCUS_COPY: Record<TrackId, Pick<TrackMetadata, 'title' | 'subtitle' | 'mood'>> = {
+  'cloud-forest': {
+    title: '森林程式', subtitle: 'Geek Grove',
+    mood: 'Geek 晶片樂，方波短音踏著輕快的八分拍',
+  },
+  'firefly-creek': {
+    title: '溪畔咖啡', subtitle: 'Lo-fi Café',
+    mood: 'Lo-fi 鋼琴和輕鼓，窗外有潺潺溪水',
+  },
+  'moon-tide': {
+    title: '海島電台', subtitle: 'Island FM',
+    mood: '復古合成器、規律低音與潮聲',
+  },
+  'bamboo-rain': {
+    title: '竹屋聽雨', subtitle: 'Rain Room',
+    mood: '純環境音，只有雨聲和竹葉的沙沙聲',
+  },
+  'starry-paddies': {
+    title: '稻浪書房', subtitle: 'Field Notes',
+    mood: '三拍子的豎琴撥弦，伴著田間微風',
+  },
+}
+
+export const FOCUS_TRACKS: readonly TrackMetadata[] = TRACKS.map((track) => ({
+  ...track,
+  ...FOCUS_COPY[track.id],
+  mode: 'focus',
+}))
+
+export function tracksFor(mode: TrackMode): readonly TrackMetadata[] {
+  return mode === 'focus' ? FOCUS_TRACKS : TRACKS
+}
+
+export function trackFor(id: TrackId, mode: TrackMode): TrackMetadata {
+  return tracksFor(mode)[trackIndex(id)]
+}
 
 /** v1 preferences stored the three original soundscapes; each maps to its closest new record. */
 export const LEGACY_TRACK_IDS: Record<LegacyTrackId, TrackId> = {

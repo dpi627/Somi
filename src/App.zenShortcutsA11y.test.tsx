@@ -405,6 +405,22 @@ describe('SomiApp Zen Mode, keyboard shortcuts, visibility battery saving, and r
     expect(platter).toHaveAttribute('data-status', 'playing')
   })
 
+  it('starts and rebuilds a hidden desk with rendering paused until the page is visible', () => {
+    setDocumentVisibility('hidden')
+    render(<SomiApp soundEngine={new FakeSoundEngine()} platform={new FakePlatformAdapter(false)} />)
+    const first = getWorld()
+    expect(first.options.initialState.motion).toBe('still')
+    act(() => {
+      first.options.onContext?.(true)
+      first.options.onContext?.(false)
+    })
+    const rebuilt = getWorld()
+    expect(rebuilt).not.toBe(first)
+    expect(rebuilt.options.initialState.motion).toBe('still')
+    act(() => setDocumentVisibility('visible'))
+    expect(rebuilt.state.motion).toBe('live')
+  })
+
   it('follows prefers-reduced-motion live: pages swap without folding while it is on, and fold again once it is off', async () => {
     const mediaMock = mockMatchMedia(false)
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })

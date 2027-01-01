@@ -233,7 +233,7 @@ describe('SomiApp sleep timer', () => {
     expect(getWorld().state.status).toBe('completed')
     expect(getWorld().state.coil).toMatchObject({ burnFraction: 1, lit: false })
     expect(screen.getByText('晚安，夜深了')).toBeInTheDocument()
-    expect(screen.getByText('願這段靜謐陪伴你安穩入眠 · 輕觸唱片可再次開始')).toBeInTheDocument()
+    expect(screen.getByText('願這段靜謐陪伴你安穩入眠 · 按播放鍵可再次開始')).toBeInTheDocument()
     expect(trigger).toHaveTextContent('15:00')
 
     await user.click(platter)
@@ -383,7 +383,7 @@ describe('SomiApp sleep timer', () => {
 
     await user.click(timerTrigger)
     expect(screen.getByRole('dialog', { name: '睡眠計時器' })).toBeInTheDocument()
-    await user.click(screen.getByText('Somi'))
+    await user.click(document.body)
     expect(screen.queryByRole('dialog', { name: '睡眠計時器' })).not.toBeInTheDocument()
   })
 })

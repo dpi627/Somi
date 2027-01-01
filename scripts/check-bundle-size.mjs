@@ -9,11 +9,8 @@ import zlib from 'node:zlib'
 const KB = 1024
 const BUDGETS = {
   initial: 300 * KB,
-  // the greybox desk world measured 148 KB (three.js r187 + the papercraft kit). Never above 300 KB: raise it
-  // deliberately, with a reason. 2026-12-06: the five printed scenes, the five animals, the pocket cutter and the
-  // paper tag brought it to 181 KB; bokeh and the printed desk objects still to come, so 220 KB until the final
-  // calibration (ticket 14)
-  deskWorld: 220 * KB,
+  // Keep the original budget for all five story islands and their companions.
+  deskWorld: 210 * KB,
 }
 const DESK_WORLD_ENTRY = 'src/scene3d/engine/createDeskWorld.ts'
 

@@ -38,6 +38,7 @@ export function createCloudForestTrack(): TrackSource {
   return new ScoreTrackSource({
     id: 'cloud-forest',
     score: CLOUD_FOREST_SCORE,
+    trim: 0.72,
     drone: { midi: [29, 36], level: 0.05 },
     bed: [{ kind: 'wind', level: 1 }],
     hall: { duration: 4, wet: 0.42, lpHz: 1500 },

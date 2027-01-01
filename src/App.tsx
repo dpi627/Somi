@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useMediaSessionBridge } from './audio/mediaSessionBridge'
 import { arcLengthForTimer } from './audio/music/sleepArc'
 import type { SoundEngine } from './audio/soundEngine'
@@ -12,13 +12,16 @@ import { AboutModal } from './components/AboutModal'
 import { FramelessHeader } from './components/FramelessHeader'
 import { NoisePanel } from './components/NoisePanel'
 import { TimerPanel } from './components/TimerPanel'
-import { BRAND_NAME, COVER_COPY, GOODNIGHT_COPY, STATUS_HINTS, SWIPE_HINT, getGreetingForDate } from './data/copy'
-import { TRACKS, TRACK_BY_ID, trackIndex } from './data/tracks'
+import { COVER_COPY, GOODNIGHT_COPY, STATUS_HINTS, SWIPE_HINT, getGreetingForDate } from './data/copy'
+import { TRACKS, trackFor, trackIndex } from './data/tracks'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useSleepTimer } from './hooks/useSleepTimer'
 import { useZenMode } from './hooks/useZenMode'
-import { installPaperFibre } from './paper/paperTexture'
+import { useIsland } from './island/preferences'
+import { Story, IslandPanels } from './island/IslandPanels'
+import { Icon } from './island/Icon'
+import { Sky } from './island/Sky'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
 import type { CoverPhase, DeskWorld, DeskWorldFactory, RecordDragState } from './scene3d/contract'
 import { DeskCanvas, type WorldAvailability } from './scene3d/DeskCanvas'
@@ -35,7 +38,7 @@ import {
   type SomiPreferences,
   type TimerMinutes,
   type TrackId,
-  type WorldMode,
+  type TrackMode,
 } from './types/somi'
 import { BookCover, type CoverState } from './world/BookCover'
 import { PopupBook } from './world/PopupBook'
@@ -44,21 +47,26 @@ export interface SomiAppProps {
   soundEngine?: SoundEngine
   platform?: PlatformAdapter
   initialActivePanel?: ActivePanel
-  /** Start on the closed book: the opening ritual. The bare app (and its tests) starts with the book already open. */
+  /** Optional for embedded previews. Normal visits start on the open book. */
   showCover?: boolean
   /** The 3D desk world; by default the three.js world is loaded on demand. */
   deskWorld?: DeskWorldFactory
 }
 
 function usesMobileLayout(): boolean {
-  return window.innerWidth < 768 ||
-    (window.innerHeight <= 480 && window.matchMedia?.('(pointer: coarse)').matches === true)
+  return (
+    window.innerWidth < 768 || (window.innerHeight <= 480 && window.matchMedia?.('(pointer: coarse)').matches === true)
+  )
+}
+
+function isPageHidden(): boolean {
+  return document.visibilityState === 'hidden' || document.hidden
 }
 
 /** DEV only: `?hotspots` outlines every hotspot, to check them against the 3D objects. */
-const DEBUG_HOTSPOTS = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('hotspots')
+const DEBUG_HOTSPOTS =
+  import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('hotspots')
 
-const WORLD_MODE: WorldMode = 'night'
 const CLOSED_COVER: CoverState = { opening: false, stir: null, pressed: false }
 
 export function SomiApp({
@@ -98,16 +106,18 @@ export function SomiApp({
   const [coverState, setCoverState] = useState<CoverState>(CLOSED_COVER)
   /** The reader closed the book and is back at its cover (the cover takes focus then, not on first load). */
   const [coverReturned, setCoverReturned] = useState(false)
-  const [pageHidden, setPageHidden] = useState(false)
+  const [pageHidden, setPageHidden] = useState(isPageHidden)
   const [worldAvailability, setWorldAvailability] = useState<WorldAvailability>('loading')
   const platterRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const worldRef = useRef<DeskWorld | null>(null)
   const placeHotspots = useHotspotPlacement(rootRef)
 
-  useEffect(() => {
-    installPaperFibre()
-  }, [])
+  const { prefs, update, collect, date, island } = useIsland()
+  const { mode } = prefs
+  const work = mode === 'focus'
+  const [crossfading, setCrossfading] = useState(false)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
     const syncLayout = () => setIsMobile(usesMobileLayout())
@@ -121,7 +131,7 @@ export function SomiApp({
     }
   }, [])
 
-  const [greeting, setGreeting] = useState<string>(() => getGreetingForDate(new Date()))
+  const greeting = getGreetingForDate(date)
   const completingTimerRef = useRef(false)
   const trackIdRef = useRef<TrackId>(trackId)
   trackIdRef.current = trackId
@@ -137,7 +147,7 @@ export function SomiApp({
 
   const isPlaying = playStatus === 'playing'
   const reducedMotion = usePrefersReducedMotion()
-  const { isZen, toggleZen } = useZenMode({ isPlaying, activePanel })
+  const { isZen, toggleZen } = useZenMode({ isPlaying, activePanel, auto: !work })
   const status: AppStatus = isPlaying && isZen ? 'zen' : playStatus
 
   const handleTimerComplete = useCallback(() => {
@@ -156,7 +166,7 @@ export function SomiApp({
   } = useSleepTimer({
     engine,
     platform: activePlatform,
-    isPlaying,
+    isPlaying: isPlaying || crossfading,
     onComplete: handleTimerComplete,
     initialTimerMinutes: initialPrefs.timerMinutes,
   })
@@ -205,14 +215,9 @@ export function SomiApp({
     savePreferences(nextPrefs)
   }, [trackId, masterVolume, noiseType, noiseLevel, timerMinutes])
 
-  useEffect(() => {
-    const intervalId = window.setInterval(() => setGreeting(getGreetingForDate(new Date())), 60_000)
-    return () => window.clearInterval(intervalId)
-  }, [])
-
   // Decorative motion rests while the page is hidden; the music does not
   useEffect(() => {
-    const syncVisibility = () => setPageHidden(document.visibilityState === 'hidden' || document.hidden)
+    const syncVisibility = () => setPageHidden(isPageHidden())
     syncVisibility()
     document.addEventListener('visibilitychange', syncVisibility)
     return () => document.removeEventListener('visibilitychange', syncVisibility)
@@ -220,7 +225,9 @@ export function SomiApp({
 
   useEffect(() => {
     const unsubscribe = engine.subscribe((event) => {
+      if (event.type === 'playing' || event.type === 'paused' || event.type === 'error') setCrossfading(false)
       if (event.type === 'loading') {
+        setError(false)
         completingTimerRef.current = false
         setTrackId(event.trackId)
         setLoadingProgress(event.progress)
@@ -237,6 +244,7 @@ export function SomiApp({
         }
         setPlayStatus((prev) => (prev === 'completed' ? 'completed' : 'idle'))
       } else if (event.type === 'error') {
+        setError(true)
         completingTimerRef.current = false
         setPlayStatus('idle')
       }
@@ -248,7 +256,7 @@ export function SomiApp({
     if (!soundEngine) return () => engine.dispose()
   }, [engine, soundEngine])
 
-  const activeTrack = TRACK_BY_ID[trackId]
+  const activeTrack = trackFor(trackId, mode)
   const isDimmed = status === 'zen'
 
   const pausePlayback = useCallback(() => {
@@ -261,21 +269,25 @@ export function SomiApp({
     sessionStartRef.current = Date.now()
     syncSleepArc(remainingRef.current)
     engine.playSfx('arm')
-    void engine.play(trackIdRef.current, { fadeInSec: 1.5 })
-  }, [engine, syncSleepArc])
+    setError(false)
+    void engine.play(trackIdRef.current, { fadeInSec: 1.5, mode })
+  }, [engine, syncSleepArc, mode])
 
   const handleSelectTrack = useCallback(
-    (nextId: TrackId) => {
-      if (nextId === trackIdRef.current) return
+    (nextId: TrackId, nextMode: TrackMode = mode) => {
+      if (nextId === trackIdRef.current && mode === nextMode) return
+      if (nextMode !== mode) update({ mode: nextMode })
       trackIdRef.current = nextId
       setTrackId(nextId)
       engine.playSfx('drop')
       const currentStatus = playStatusRef.current
+      if (currentStatus === 'completed') setPlayStatus('idle')
       if (currentStatus === 'playing' || currentStatus === 'loading') {
-        void engine.switchTrack(nextId, { crossfadeSec: 1.5 })
+        if (currentStatus === 'playing') setCrossfading(true)
+        void engine.switchTrack(nextId, { crossfadeSec: 1.5, mode: nextMode })
       }
     },
-    [engine],
+    [engine, mode, update],
   )
 
   /** A record dragged onto the platter: put it on and play it. */
@@ -327,7 +339,7 @@ export function SomiApp({
     track: activeTrack,
     isPlaying,
     onPlay: () => {
-      if (!isPlaying && playStatusRef.current !== 'loading') startPlayback()
+      if (bookOpen && !isPlaying && playStatusRef.current !== 'loading') startPlayback()
     },
     onPause: () => {
       if (isPlaying || playStatusRef.current === 'loading') pausePlayback()
@@ -369,7 +381,9 @@ export function SomiApp({
 
   useKeyboardShortcuts({
     activePanel,
-    onTogglePlayback: handleTogglePlayback,
+    onTogglePlayback: () => {
+      if (bookOpen) handleTogglePlayback()
+    },
     onPrevTrack: () => cycleTrack(-1),
     onNextTrack: () => cycleTrack(1),
     onStepVolume: handleStepVolume,
@@ -420,11 +434,21 @@ export function SomiApp({
   const handleRevealCover = useCallback(() => setBookOpen(true), [])
 
   const spread = useSpreadTurn({ trackId, opened: bookOpen, reducedMotion })
-  const { reveal, toggle: toggleReveal, clear: clearReveal } = useAnimalReveal(spread.sceneId)
+  const { reveal, toggle: toggleReveal, clear: clearReveal } = useAnimalReveal(trackId)
+
+  const readStory = (id: TrackId) => {
+    if (id !== trackId) return
+    collect(id)
+    toggleReveal(id)
+  }
+  useEffect(() => {
+    if (error || playStatus === 'completed') clearReveal()
+  }, [error, playStatus, clearReveal])
 
   /** The ribbon pulled: the cover swings shut over the spread and the camera rises back to it. The music stops with it,
    *  since nothing on the desk can be reached while the book is shut. */
   const handleCloseBook = useCallback(() => {
+    setError(false)
     const currentStatus = playStatusRef.current
     if (currentStatus === 'playing' || currentStatus === 'loading') {
       cancelFadeIfScheduled()
@@ -439,69 +463,54 @@ export function SomiApp({
     setBookOpen(false)
     setCoverPresent(true)
   }, [cancelFadeIfScheduled, clearReveal, engine])
-  const pickAt = useCallback((x: number, y: number) => worldRef.current?.pick(x, y) ?? null, [])
+  const pickAt = useCallback(
+    (x: number, y: number) =>
+      worldRef.current ? worldRef.current.pick(x, y) : { kind: 'animal' as const, trackId: spread.sceneId },
+    [spread.sceneId],
+  )
   const coverPhase: CoverPhase = !coverPresent ? 'gone' : coverState.opening ? 'opening' : 'closed'
 
-  const worldState = useMemo(
-    () =>
-      deriveWorldState({
-        status,
-        reducedMotion,
-        pageHidden,
-        cover: {
-          phase: coverPhase,
-          stir: coverPresent ? coverState.stir : null,
-          pressed: coverPresent && coverState.pressed,
-        },
-        book: spread,
-        reveal,
-        trackId,
-        loadingProgress,
-        volume: masterVolume,
-        muted,
-        dropReady,
-        drag: recordDrag,
-        timerMinutes,
-        remainingSeconds,
-        sleepComputer: sleepComputerOnEnd,
-        noiseType,
-        noiseLevel,
-        panel: activePanel,
-      }),
-    [
-      status,
-      reducedMotion,
-      pageHidden,
-      coverPhase,
-      coverPresent,
-      coverState.stir,
-      coverState.pressed,
-      spread,
-      reveal,
-      trackId,
-      loadingProgress,
-      masterVolume,
-      muted,
-      dropReady,
-      recordDrag,
-      timerMinutes,
-      remainingSeconds,
-      sleepComputerOnEnd,
-      noiseType,
-      noiseLevel,
-      activePanel,
-    ],
-  )
+  const worldState = deriveWorldState({
+    island,
+    status,
+    reducedMotion,
+    pageHidden,
+    cover: {
+      phase: coverPhase,
+      stir: coverPresent ? coverState.stir : null,
+      pressed: coverPresent && coverState.pressed,
+    },
+    book: spread,
+    reveal,
+    trackId,
+    loadingProgress,
+    volume: masterVolume,
+    muted,
+    dropReady,
+    drag: recordDrag,
+    timerMinutes,
+    remainingSeconds,
+    sleepComputer: sleepComputerOnEnd,
+    noiseType,
+    noiseLevel,
+    panel: activePanel,
+  })
 
   const overlayPlacement = isMobile ? 'sheet' : 'popover'
-  const modalOpen = activePanel === 'about' || (isMobile && activePanel !== 'none')
+  const modalOpen =
+    activePanel === 'about' ||
+    activePanel === 'profile' ||
+    activePanel === 'island' ||
+    (isMobile && activePanel !== 'none')
   const hint = status === 'completed' ? GOODNIGHT_COPY.subtitle : STATUS_HINTS[status]
   const dimStyle = { opacity: isDimmed ? 0.12 : 1 } as CSSProperties
 
   return (
     <div
       ref={rootRef}
-      data-world-mode={WORLD_MODE}
+      data-world-mode={island.light}
+      data-season={island.season}
+      data-album={mode}
       data-world={worldAvailability}
       data-debug-hotspots={DEBUG_HOTSPOTS ? 'true' : undefined}
       data-theme-track={trackId}
@@ -515,6 +524,7 @@ export function SomiApp({
       className="somi-app"
       style={{ '--somi-accent': activeTrack.accent } as CSSProperties}
     >
+      <Sky />
       <DeskCanvas
         factory={deskWorld}
         state={worldState}
@@ -522,14 +532,53 @@ export function SomiApp({
         onAvailability={setWorldAvailability}
         onLayout={placeHotspots}
       />
+      {worldAvailability !== 'ready' && (
+        <div className="preview" aria-hidden="true">
+          <img src={'./friends/' + spread.sceneId + '.png'} alt="" />
+        </div>
+      )}
       <div className="somi-room" inert={modalOpen || coverPresent}>
         <header className="somi-header" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
           <div data-testid="top-breathing-space" className="somi-window-space">
             <FramelessHeader platform={activePlatform} />
           </div>
-          <div className="sr-only">
-            <span>{BRAND_NAME}</span>
-            <p>{greeting}</p>
+          <NightOwl open={activePanel === 'about'} dim={isDimmed} onToggle={() => togglePanel('about')} />
+          {!work && <p className="sr-only">{greeting}</p>}
+          <div className="albums" role="group" aria-label="音樂模式">
+            <button type="button" aria-pressed={!work} onClick={() => handleSelectTrack(trackId, 'sleep')}>
+              <Icon name="moon" />
+              睡眠
+            </button>
+            <button type="button" aria-pressed={work} onClick={() => handleSelectTrack(trackId, 'focus')}>
+              <Icon name="work" />
+              工作
+            </button>
+          </div>
+          <div className="tools">
+            <button
+              type="button"
+              className="passport"
+              title="我的旅伴"
+              aria-label={'我的旅伴，已收集 ' + prefs.stamps.length + ' 顆星'}
+              aria-haspopup="dialog"
+              aria-expanded={activePanel === 'profile'}
+              onClick={() => togglePanel('profile')}
+            >
+              <img src={'./friends/' + prefs.friend + '.png'} alt="" />
+              <Icon name="star" />
+              {prefs.stamps.length}
+            </button>
+            <button
+              type="button"
+              className="settings"
+              title="場景設定"
+              aria-label="場景設定"
+              aria-haspopup="dialog"
+              aria-expanded={activePanel === 'island'}
+              onClick={() => togglePanel('island')}
+            >
+              <Icon name="settings" />
+            </button>
           </div>
         </header>
 
@@ -542,8 +591,27 @@ export function SomiApp({
             pickAt={pickAt}
             onSwipePrev={() => cycleTrack(-1)}
             onSwipeNext={() => cycleTrack(1)}
-            onTapAnimal={toggleReveal}
+            onTapAnimal={readStory}
           />
+          {reveal && (
+            <div className="story" data-phase={reveal.phase} role="status">
+              <Story id={reveal.trackId} prefs={prefs} />
+            </div>
+          )}
+          {!reveal && status !== 'completed' && (
+            <div className="track-note" aria-hidden="true">
+              <Icon name="music" />
+              {activeTrack.mood}
+            </div>
+          )}
+          {error && !reveal && (
+            <p className="message" role="alert">
+              聲音未能啟動，請再按一次播放。
+            </p>
+          )}
+          {status === 'completed' && !reveal && (
+            <p className="message complete">{work ? '工作時間到，休息一下吧' : '晚安，祝你好夢'}</p>
+          )}
           {/* The bookmark ribbon trailing from the open book: pulling it closes the book back to its cover */}
           {bookOpen && !coverPresent && (
             <button
@@ -551,24 +619,42 @@ export function SomiApp({
               className="somi-hotspot somi-ribbon"
               data-hotspot="ribbon"
               aria-label={COVER_COPY.closeLabel}
+              title="闔上故事書"
               onClick={handleCloseBook}
-            />
+            >
+              <Icon name="book" />
+            </button>
           )}
 
-          {/* Nothing is printed on the desk: what a sighted reader learns from the scene is spoken here */}
           <section className="somi-label sr-only" aria-live="polite" aria-atomic="true">
-            <h1>{activeTrack.title}</h1>
             <p>
               {activeTrack.subtitle} · {activeTrack.animal} · {activeTrack.habitat}
             </p>
-            <p>{status === 'completed' ? GOODNIGHT_COPY.title : hint}</p>
-            {status === 'completed' && <p>{GOODNIGHT_COPY.subtitle}</p>}
+            <p>{status === 'completed' ? (work ? '工作計時結束' : GOODNIGHT_COPY.title) : hint}</p>
+            {!work && status === 'completed' && <p>{GOODNIGHT_COPY.subtitle}</p>}
             {status === 'idle' && <p>{SWIPE_HINT}</p>}
           </section>
 
           <div className="somi-desk" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
-            <RetroFan noiseType={noiseType} open={activePanel === 'noise'} onToggle={() => togglePanel('noise')} />
+            <button
+              className="now"
+              type="button"
+              title={'閱讀' + activeTrack.animal + '的故事'}
+              aria-label={'閱讀' + activeTrack.animal + '的故事'}
+              aria-expanded={!!reveal}
+              onClick={() => readStory(trackId)}
+            >
+              <span className="disc">
+                <img src={'./friends/' + trackId + '.png'} alt="" />
+              </span>
+              <span className="titles">
+                <strong>{activeTrack.title}</strong>
+                <small>{activeTrack.subtitle}</small>
+              </span>
+            </button>
+            <h1 className="sr-only">{activeTrack.title}</h1>
             <Turntable
+              progress={loadingProgress}
               track={activeTrack}
               status={status}
               volume={masterVolume}
@@ -581,7 +667,9 @@ export function SomiApp({
               onVolumeChange={handleVolumeChange}
               onToggleMute={handleToggleMute}
             />
+            <RetroFan noiseType={noiseType} open={activePanel === 'noise'} onToggle={() => togglePanel('noise')} />
             <MosquitoCoil
+              work={work}
               timerMinutes={timerMinutes}
               remainingSeconds={remainingSeconds}
               lit={isPlaying}
@@ -595,6 +683,7 @@ export function SomiApp({
 
         <footer className="somi-footer" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
           <RecordCrate
+            mode={mode}
             activeTrackId={trackId}
             targetRef={platterRef}
             onSelect={handleSelectTrack}
@@ -602,11 +691,20 @@ export function SomiApp({
             onDragOverTarget={setDropReady}
             onDragChange={setRecordDrag}
           />
-          <NightOwl open={activePanel === 'about'} dim={isDimmed} onToggle={() => togglePanel('about')} />
         </footer>
       </div>
 
+      {recordDrag && (
+        <img
+          className="lifted"
+          style={{ left: recordDrag.clientX, top: recordDrag.clientY }}
+          src={'./friends/' + recordDrag.trackId + '.png'}
+          alt=""
+        />
+      )}
+      <IslandPanels panel={activePanel} mobile={isMobile} prefs={prefs} update={update} close={closePanel} />
       <TimerPanel
+        work={work}
         open={activePanel === 'timer'}
         placement={overlayPlacement}
         onClose={() => closePanel('timer')}
@@ -626,7 +724,11 @@ export function SomiApp({
         onNoiseTypeChange={handleNoiseTypeChange}
         onNoiseLevelChange={handleNoiseLevelChange}
       />
-      <AboutModal open={activePanel === 'about'} placement={isMobile ? 'sheet' : 'modal'} onClose={() => closePanel('about')} />
+      <AboutModal
+        open={activePanel === 'about'}
+        placement={isMobile ? 'sheet' : 'modal'}
+        onClose={() => closePanel('about')}
+      />
 
       {coverPresent && (
         <BookCover
@@ -643,5 +745,5 @@ export function SomiApp({
 }
 
 export default function App() {
-  return <SomiApp showCover />
+  return <SomiApp />
 }

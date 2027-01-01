@@ -48,6 +48,7 @@ export function createBambooRainTrack(): TrackSource {
   return new ScoreTrackSource({
     id: 'bamboo-rain',
     score: BAMBOO_RAIN_SCORE,
+    trim: 0.62,
     bed: [
       { kind: 'rain', level: 1 },
       { kind: 'drips', level: 1 },

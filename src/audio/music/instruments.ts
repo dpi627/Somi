@@ -5,6 +5,7 @@ import type {
   GainNodeLike,
 } from '../audioContextFactory'
 import { makeHallIR, midiToHz, synthFeltPiano } from '../../vendor/papercraft/paper-music.js'
+import type { SynthVoice } from './score'
 
 /** A scheduled note: stop it early (or before it starts) and disconnect it when it has finished. */
 export interface NoteHandle {
@@ -200,6 +201,46 @@ export function playBell(
     nodes.push(osc, gain)
   }
   return makeHandle(t0 + d0 + 0.05, sources, nodes)
+}
+
+const SYNTH_SHAPES = {
+  chip:  { wave: 'square', attack: 0.008, hold: 0.09, decay: 0.21 },
+  pulse: { wave: 'triangle', attack: 0.012, hold: 0.06, decay: 0.38 },
+  synth: { wave: 'sawtooth', attack: 0.12, hold: 0.22, decay: 1.6 },
+  kick:  { wave: 'sine', attack: 0.005, hold: 0.012, decay: 0.32 },
+} as const
+
+/** A single oscillator per note, with a short gate for the chip lead and a pitch drop for the kick. */
+export function playSynth(
+  ctx: AudioContextLike,
+  dest: AudioNodeLike,
+  voice: SynthVoice,
+  midi: number,
+  when: number,
+  { vel, pan = 0 }: VoiceOptions,
+): NoteHandle {
+  const { wave, attack, hold, decay } = SYNTH_SHAPES[voice]
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  const start = Math.max(0, when)
+  const end = start + decay
+  const pitch = midiToHz(midi)
+  osc.type = wave
+  if (voice === 'kick') {
+    osc.frequency.setValueAtTime(pitch * 2.8, start)
+    osc.frequency.exponentialRampToValueAtTime(pitch, start + 0.064)
+  } else {
+    osc.frequency.setValueAtTime(pitch, start)
+  }
+  gain.gain.setValueAtTime(0, start)
+  gain.gain.linearRampToValueAtTime(vel, start + attack)
+  gain.gain.linearRampToValueAtTime(vel * 0.8, start + hold)
+  gain.gain.exponentialRampToValueAtTime(0.0001, end)
+  osc.connect(gain)
+  const routed = connectPanned(ctx, gain, dest, pan)
+  osc.start(start)
+  osc.stop(end)
+  return makeHandle(end, [osc], [osc, gain, ...routed])
 }
 
 export interface Hall {

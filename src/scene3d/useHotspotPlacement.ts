@@ -39,7 +39,10 @@ export function useHotspotPlacement(rootRef: RefObject<HTMLElement | null>) {
       const id = el.dataset.hotspot as Parameters<HotspotRects['get']>[0]
       const rect = rects.get(id)
       if (!rect) {
+        if (!el.hasAttribute('data-placed')) continue
         el.removeAttribute('data-placed')
+        // A fallback paper button must take its size and position from the flow again.
+        for (const prop of ['left', 'top', 'width', 'height', 'z-index']) el.style.removeProperty(prop)
         continue
       }
       const padded = padRect(rect)

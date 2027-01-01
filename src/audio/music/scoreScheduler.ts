@@ -1,5 +1,5 @@
 import type { AudioContextLike, AudioNodeLike } from '../audioContextFactory'
-import { playBell, playFelt, playHarp, type NoteHandle } from './instruments'
+import { playBell, playFelt, playHarp, playSynth, type NoteHandle } from './instruments'
 import type { Score, Voice } from './score'
 import type { ArcState } from './sleepArc'
 
@@ -10,7 +10,9 @@ export const HIDDEN_LOOKAHEAD_SEC = 12
 export const TICK_MS = 100
 
 /** Level of each voice relative to the felt piano at the same velocity. */
-const VOICE_GAIN: Record<Voice, number> = { piano: 1, harp: 0.75, bell: 0.5 }
+const VOICE_GAIN: Record<Voice, number> = {
+  piano: 1, harp: 0.75, bell: 0.5, chip: 0.36, pulse: 0.65, synth: 0.48, kick: 0.92,
+}
 const PHRASE_BARS = 8
 /** The last beats of each 8-bar phrase stretch by up to this much: a breath. */
 const PHRASE_STRETCH = 0.05
@@ -145,7 +147,7 @@ export class ScoreScheduler {
     const beatSec = 60 / (score.bpm * arc.tempo)
     const beats = score.beatsPerBar
     const half = beats / 2
-    const phraseEnd = this.barIndex % PHRASE_BARS === PHRASE_BARS - 1
+    const phraseEnd = !score.steady && this.barIndex % PHRASE_BARS === PHRASE_BARS - 1
     const stretch = (beat: number) => (phraseEnd ? Math.max(0, beat - half) * PHRASE_STRETCH : 0)
     const at = (beat: number) => barStart + beatSec * (beat + stretch(beat))
 
@@ -153,7 +155,7 @@ export class ScoreScheduler {
 
     // Left hand: the broken chord, thinned every third cycle and as the arc deepens
     const pattern = score.leftHand
-    const thin = cycle % 3 === 2
+    const thin = !score.steady && cycle % 3 === 2
     const innerKeep = 1 - 0.45 * arc.progress
     const leftVel = score.leftVel ?? 1
     pattern.beats.forEach((beat, i) => {
@@ -162,10 +164,10 @@ export class ScoreScheduler {
       if (midi === undefined) return
       const isBass = tone === 0
       if (thin && i % 2 === 1) return
-      if (i >= pattern.beats.length - 2 && rnd() < 0.3) return
+      if (!score.steady && i >= pattern.beats.length - 2 && rnd() < 0.3) return
       if (!isBass && rnd() > innerKeep) return
       const vel = (isBass ? 0.3 : 0.165) * leftVel * (0.9 + rnd() * 0.2)
-      const when = at(beat) + (rnd() * 2 - 1) * 0.0175 * beatSec
+      const when = score.steady ? at(beat) : at(beat) + (rnd() * 2 - 1) * 0.0175 * beatSec
       const pan = isBass ? -0.2 : -0.25 + tone * 0.14
       this.play(score.leftVoice, midi, when, vel, pan, isBass ? 2.4 : 1.8)
     })
@@ -185,7 +187,9 @@ export class ScoreScheduler {
     if (score.accents && score.accentVoice) {
       for (const [accentBar, beat, midi] of score.accents) {
         if (accentBar !== barInCycle || rnd() > arc.melody) continue
-        this.play(score.accentVoice, midi, at(beat), 0.16 * (0.85 + rnd() * 0.3), 0.3 - rnd() * 0.6, 1.2)
+        const vel = 0.16 * (0.85 + rnd() * 0.3)
+        const pan = score.accentVoice === 'kick' ? 0 : 0.3 - rnd() * 0.6
+        this.play(score.accentVoice, midi, at(beat), vel, pan, 1.2)
       }
     }
 
@@ -200,8 +204,10 @@ export class ScoreScheduler {
       handle = playFelt(ctx, dest, midi, when, { vel: level, pan, seed: score.seed, warmth: score.warmth ?? 1 })
     } else if (voice === 'harp') {
       handle = playHarp(ctx, dest, midi, when, { vel: level, pan, dur })
-    } else {
+    } else if (voice === 'bell') {
       handle = playBell(ctx, dest, midi, when, { vel: level, pan, dur: dur + 0.6 })
+    } else {
+      handle = playSynth(ctx, dest, voice, midi, when, { vel: level, pan })
     }
     this.handles.push(handle)
   }

@@ -14,17 +14,10 @@ export type TimerMinutes = 15 | 30 | 45 | 60 | null
 
 export type AppStatus = 'idle' | 'loading' | 'playing' | 'zen' | 'completed'
 
-export type ActivePanel = 'none' | 'volume' | 'timer' | 'noise' | 'about'
+export type ActivePanel = 'none' | 'volume' | 'timer' | 'noise' | 'about' | 'island' | 'profile'
 
 export type TimePeriod = 'day' | 'evening' | 'late-night' | 'dawn'
 
-/**
- * The world's lighting mode. Only `night` (sleep) is implemented; `day` is the seam for future
- * focus / flow scenes, which re-light the same paper prints instead of repainting them.
- */
-export type WorldMode = 'night' | 'day'
-
-/** What a track is for: `sleep` now, `focus` reserved for future daytime flow tracks. */
 export type TrackMode = 'sleep' | 'focus'
 
 export interface SomiPreferences {

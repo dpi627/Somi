@@ -10,25 +10,24 @@ function clampSample(sample: number): number {
   return sample
 }
 
-function applyLoopEdgeCrossfade(data: Float32Array): void {
-  const fadeLength = Math.min(LOOP_CROSSFADE_SAMPLES, Math.floor(data.length / 4))
-  for (let i = 0; i < fadeLength; i += 1) {
-    const t = i / fadeLength
-    const tailIdx = data.length - fadeLength + i
-    const blended = data[tailIdx] * (1 - t) + data[i] * t
-    data[i] = clampSample(blended)
-    data[tailIdx] = clampSample(data[tailIdx] * (1 - t))
+/** Continue the filter past the end, then blend that continuation into the original attack.
+ * The sample after wrap is the actual next sample, avoiding a repeating gap or click. */
+function noiseLoop(ctx: AudioContextLike, durationSec: number, next: () => number): AudioBufferLike {
+  const length = Math.max(1024, Math.floor(ctx.sampleRate * durationSec))
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i += 1) data[i] = clampSample(next())
+  for (let i = 0; i < LOOP_CROSSFADE_SAMPLES; i += 1) {
+    const t = i / LOOP_CROSSFADE_SAMPLES
+    data[i] = clampSample(next() * (1 - t) + data[i] * t)
   }
+  return buffer
 }
 
 export function createPinkNoiseBuffer(
   ctx: AudioContextLike,
   durationSec = 4,
 ): AudioBufferLike {
-  const length = Math.max(1024, Math.floor(ctx.sampleRate * durationSec))
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
-  const data = buffer.getChannelData(0)
-
   let b0 = 0
   let b1 = 0
   let b2 = 0
@@ -37,7 +36,7 @@ export function createPinkNoiseBuffer(
   let b5 = 0
   let b6 = 0
 
-  for (let i = 0; i < length; i += 1) {
+  return noiseLoop(ctx, durationSec, () => {
     const white = Math.random() * 2 - 1
     b0 = 0.99886 * b0 + white * 0.0555179
     b1 = 0.99332 * b1 + white * 0.0750759
@@ -47,28 +46,18 @@ export function createPinkNoiseBuffer(
     b5 = -0.7616 * b5 - white * 0.016898
     const pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362
     b6 = white * 0.115926
-    data[i] = clampSample(pink * 0.11)
-  }
-
-  applyLoopEdgeCrossfade(data)
-  return buffer
+    return pink * 0.11
+  })
 }
 
 export function createBrownNoiseBuffer(
   ctx: AudioContextLike,
   durationSec = 4,
 ): AudioBufferLike {
-  const length = Math.max(1024, Math.floor(ctx.sampleRate * durationSec))
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
-  const data = buffer.getChannelData(0)
-
   let lastOut = 0
-  for (let i = 0; i < length; i += 1) {
+  return noiseLoop(ctx, durationSec, () => {
     const white = Math.random() * 2 - 1
     lastOut = (lastOut + 0.02 * white) / 1.02
-    data[i] = clampSample(lastOut * 3.5)
-  }
-
-  applyLoopEdgeCrossfade(data)
-  return buffer
+    return lastOut * 3.5
+  })
 }

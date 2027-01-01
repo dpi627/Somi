@@ -10,6 +10,7 @@ export const TIMER_OPTIONS: readonly { value: TimerMinutes; label: string }[] = 
 ]
 
 interface TimerPanelProps {
+  work?: boolean
   open: boolean
   placement: OverlayPlacement
   onClose: () => void
@@ -21,6 +22,7 @@ interface TimerPanelProps {
 }
 
 export function TimerPanel({
+  work,
   open,
   placement,
   onClose,
@@ -36,10 +38,10 @@ export function TimerPanel({
       open={open}
       placement={placement}
       onClose={onClose}
-      ariaLabel="睡眠計時器"
+      ariaLabel={work ? '工作計時器' : '睡眠計時器'}
       triggerSelector="[data-timer-trigger]"
     >
-      <div role="group" aria-label="睡眠計時長度" className="somi-options">
+      <div role="group" aria-label={work ? '工作計時長度' : '睡眠計時長度'} className="somi-options">
         {TIMER_OPTIONS.map((option) => (
           <button
             key={option.label}
@@ -67,7 +69,9 @@ export function TimerPanel({
             onClick={onToggleSleepComputer}
             className="somi-control somi-sleep-switch"
           >
-            <span aria-hidden="true"><span /></span>
+            <span aria-hidden="true">
+              <span />
+            </span>
           </button>
         </div>
       )}

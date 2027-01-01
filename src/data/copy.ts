@@ -23,9 +23,9 @@ export function getGreetingForDate(date: Date = new Date()): string {
 
 export const COVER_COPY = {
   title: 'Somi',
-  subtitle: '福爾摩沙的夜',
-  hint: '輕觸書封，翻開今晚',
-  openLabel: '翻開 Somi 紙雕夜',
+  subtitle: '浮島故事書',
+  hint: '翻開故事書',
+  openLabel: '翻開 Somi 故事書',
   closeLabel: '拉書籤闔上書本，回到封面',
 } as const
 
@@ -38,18 +38,18 @@ export function platterLabel(track: TrackMetadata, status: AppStatus): string {
 }
 
 export const STATUS_HINTS = {
-  idle: '把唱片放上唱盤，輕觸唱片開始',
-  loading: '唱臂正慢慢落下…',
-  playing: '正在陪伴中 · 輕觸唱片暫停',
-  zen: '正在陪伴中 · 輕觸唱片暫停',
-  completed: '晚安，祝你好夢 · 輕觸唱片重新開始',
+  idle: '按播放鍵開始聆聽',
+  loading: '聲音準備中，再按播放鍵取消',
+  playing: '正在播放，再按播放鍵暫停',
+  zen: '正在播放，再按播放鍵暫停',
+  completed: '晚安，祝你好夢 · 按播放鍵重新開始',
 } as const
 
-export const SWIPE_HINT = '左右滑動唱片或書頁換一首'
+export const SWIPE_HINT = '左右滑動播放鍵或書頁換一首'
 
 export const GOODNIGHT_COPY = {
   title: '晚安，夜深了',
-  subtitle: '願這段靜謐陪伴你安穩入眠 · 輕觸唱片可再次開始',
+  subtitle: '願這段靜謐陪伴你安穩入眠 · 按播放鍵可再次開始',
 } as const
 
 export interface ShortcutHint {
@@ -60,10 +60,10 @@ export interface ShortcutHint {
 export const ABOUT_COPY = {
   title: '關於 Somi',
   intro:
-    '床頭的紙雕夜：五個台灣夜晚的角落，各有一隻熟睡的特有種小動物。把唱片放上唱盤，讓音樂陪你慢慢睡著。',
+    '在台灣的五座故事島上，和小動物一起休息或工作。左右滑動書頁換曲，點動物收集星星。拖曳下方的動物唱片到播放鍵也能開始聽。',
   acousticHeading: '聲音的設計',
   summary:
-    '每首都是即時合成的毛氈鋼琴、豎琴與暖鐘樂譜，疊加台灣夜間的自然聲，也可再鋪一層粉紅／布朗噪音。播放時音樂會隨「入睡弧線」逐漸變慢、變稀疏、變暗，最後溶進自然聲。全程套用 ≤ 4 kHz 柔和低通、統一響度與防削波保護，並以 1.5 秒平滑淡變與最後 60 秒指數淡出避免突兀聲響。',
+    '睡眠曲會逐漸放慢、減少旋律，讓自然聲浮現。工作曲維持節奏，也可選「竹屋聽雨」只聽雨聲。音樂與粉紅、布朗噪音經過 ≤ 4 kHz 低通和動態壓縮，換曲有 1.5 秒平滑淡變，計時最後 60 秒逐漸淡出。請從低音量開始，依舒適度調整。',
   shortcutsHeading: '鍵盤快捷鍵',
   shortcuts: [
     { keys: 'Space', label: '播放／暫停' },
@@ -71,7 +71,7 @@ export const ABOUT_COPY = {
     { keys: '↑ / ↓', label: '微調主音量（±5%）' },
     { keys: 'M', label: '靜音切換' },
     { keys: 'Z', label: '手動進出 Zen Mode' },
-    { keys: 'Esc', label: '關閉展開的紙條與視窗' },
+    { keys: 'Esc', label: '關閉面板' },
   ] satisfies readonly ShortcutHint[],
   disclaimerHeading: 'General Wellness 合規聲明',
   disclaimer: '本應用僅提供放鬆與營造睡眠氛圍之用，非醫療器材，亦不具診斷或治療失眠之功效。',

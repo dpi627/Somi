@@ -35,19 +35,44 @@ export function DeskCanvas({ factory, state, worldRef, onAvailability, onLayout 
     let unsubscribe: (() => void) | null = null
     availabilityRef.current('loading')
 
+    const detach = () => {
+      unsubscribe?.()
+      unsubscribe = null
+      if (worldRef.current === world) worldRef.current = null
+    }
+
     const build = (create: DeskWorldFactory) => {
       if (disposed) return
       try {
-        world = create({ container, initialState: stateRef.current })
+        const instance: DeskWorld = create({
+          container,
+          initialState: stateRef.current,
+          onContext(lost) {
+            if (disposed || instance !== world) return
+            if (lost) {
+              // Leave this canvas in place for webglcontextrestored. The paper controls take over meanwhile.
+              detach()
+              layoutRef.current(new Map())
+              availabilityRef.current('unavailable')
+            } else if (worldRef.current === null) {
+              world = null
+              instance.dispose()
+              build(create)
+            }
+          },
+        })
+        world = instance
+        worldRef.current = instance
+        unsubscribe = instance.onLayout((rects) => layoutRef.current(rects))
+        instance.setState(stateRef.current)
+        availabilityRef.current('ready')
       } catch (error) {
+        detach()
+        world?.dispose()
+        world = null
         console.warn('Somi: the desk world could not start', error)
         availabilityRef.current('unavailable')
-        return
       }
-      worldRef.current = world
-      unsubscribe = world.onLayout((rects) => layoutRef.current(rects))
-      world.setState(stateRef.current)
-      availabilityRef.current('ready')
     }
 
     if (factory) build(factory)
@@ -60,9 +85,8 @@ export function DeskCanvas({ factory, state, worldRef, onAvailability, onLayout 
 
     return () => {
       disposed = true
-      unsubscribe?.()
+      detach()
       world?.dispose()
-      if (worldRef.current === world) worldRef.current = null
     }
   }, [factory, worldRef])
 

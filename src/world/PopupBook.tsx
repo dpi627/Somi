@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent } from 'react'
+import { SWIPE_HINT } from '../data/copy'
 import { TAP_SLOP_PX, useSwipeGesture } from '../hooks/useSwipeGesture'
 import type { BookPhase, PickHit, RevealState } from '../scene3d/contract'
 import { ANIMAL_KEY } from '../scene3d/scenes/layouts'
@@ -71,6 +72,7 @@ export function PopupBook({
     <div
       className="somi-hotspot pc-book"
       data-hotspot="book"
+      data-swipe-hint={SWIPE_HINT}
       data-status={status}
       data-phase={phase}
       data-scene={sceneId}

@@ -3,6 +3,7 @@ import { turnDirection } from './useSpreadTurn'
 import { deriveWorldState, type WorldInputs } from './worldState'
 
 const inputs = (over: Partial<WorldInputs> = {}): WorldInputs => ({
+  island: { light: 'day', season: 'spring', mode: 'sleep', friend: 'bunny', crowned: false },
   status: 'idle',
   reducedMotion: false,
   pageHidden: false,
@@ -41,19 +42,29 @@ describe('deriveWorldState', () => {
     expect(state.fan).toEqual({ noiseType: 'pink', level: 0.3, running: true })
   })
 
-  it('hovers the arm short of the record while the notes are prepared', () => {
-    expect(deriveWorldState(inputs({ status: 'loading', loadingProgress: 1 })).turntable.armDeg).toBeCloseTo(35 * 0.85)
+  it.each([0, 0.5, 1])('hovers the arm without starting the desk while loading at %s', (loadingProgress) => {
+    const state = deriveWorldState(inputs({ status: 'loading', loadingProgress }))
+    expect(state.turntable.armDeg).toBeCloseTo(35 * 0.85 * loadingProgress)
+    expect(state.turntable.spinning).toBe(false)
+    expect(state.coil.lit).toBe(false)
+    expect(state.fan.running).toBe(false)
+    expect(state.lamp.on).toBe(true)
   })
 
   it('puts the lamp out in Zen and keeps the music state', () => {
-    const state = deriveWorldState(inputs({ status: 'zen' }))
+    const state = deriveWorldState(inputs({ status: 'zen', remainingSeconds: 450 }))
     expect(state.lamp.on).toBe(false)
-    expect(state.turntable.spinning).toBe(true)
+    expect(state.turntable).toMatchObject({ armDeg: 35, spinning: true })
+    expect(state.coil).toMatchObject({ lit: true, burnFraction: 0.75 })
+    expect(state.fan.running).toBe(true)
   })
 
   it('leaves a burnt-out coil once the countdown has ended, though the timer has reset', () => {
     const state = deriveWorldState(inputs({ status: 'completed', remainingSeconds: null }))
     expect(state.coil).toMatchObject({ burnFraction: 1, lit: false })
+    expect(state.turntable).toMatchObject({ armDeg: 0, spinning: false })
+    expect(state.fan.running).toBe(false)
+    expect(state.lamp.on).toBe(true)
   })
 
   it('never lights a coil without a countdown: unlimited listening has no ember', () => {
@@ -65,8 +76,10 @@ describe('deriveWorldState', () => {
     expect(deriveWorldState(inputs({ status: 'playing', noiseType: 'off' })).fan.running).toBe(false)
   })
 
-  it('freezes the world while the page is hidden', () => {
-    expect(deriveWorldState(inputs({ pageHidden: true })).motion).toBe('still')
+  it.each(['idle', 'loading', 'playing', 'zen', 'completed'] as const)('keeps %s intact when hiding a reduced-motion desk', (status) => {
+    const visible = deriveWorldState(inputs({ status, reducedMotion: true }))
+    expect(visible).toMatchObject({ status, motion: 'live', reducedMotion: true })
+    expect(deriveWorldState(inputs({ status, reducedMotion: true, pageHidden: true }))).toEqual({ ...visible, motion: 'still' })
   })
 })
 
