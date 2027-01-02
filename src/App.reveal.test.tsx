@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SomiApp } from './App'
-import { COVER_OPEN_MS, REVEAL_FADE_MS } from './scene3d/timings'
+import { COVER_CLOSE_MS, COVER_OPEN_MS, REVEAL_FADE_MS } from './scene3d/timings'
 import { FakePlatformAdapter } from './test/fakes/fakePlatformAdapter'
 import { FakeSoundEngine } from './test/fakes/fakeSoundEngine'
 import { getBook, getPlatter, getWorld } from './test/somiQueries'
@@ -79,7 +79,7 @@ describe('SomiApp: tapping the sleeper names it', () => {
   })
 })
 
-describe('SomiApp: the bookmark ribbon closes the book', () => {
+describe('SomiApp: the clasp closes the book', () => {
   it('swings the cover shut, stops the music, and gives the cover back, which opens again', async () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
     const { world, book, soundEngine, shell } = setup()
@@ -88,7 +88,7 @@ describe('SomiApp: the bookmark ribbon closes the book', () => {
     await user.click(getPlatter())
     expect(soundEngine.playCalls).toHaveLength(1)
 
-    await user.click(screen.getByRole('button', { name: '拉書籤闔上書本，回到封面' }))
+    await user.click(screen.getByRole('button', { name: '扣上書扣，闔上故事書' }))
 
     expect(soundEngine.pauseCalls.at(-1)).toEqual({ fadeOutSec: 1.5 })
     expect(world.state.cover).toEqual({ phase: 'closed', stir: null, pressed: false })
@@ -97,7 +97,7 @@ describe('SomiApp: the bookmark ribbon closes the book', () => {
     expect(shell).toHaveAttribute('data-book', 'closed')
     const cover = screen.getByRole('button', { name: '翻開 Somi 故事書' })
     expect(cover).toHaveFocus()
-    expect(screen.queryByRole('button', { name: '拉書籤闔上書本，回到封面' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '扣上書扣，闔上故事書' })).toBeNull()
 
     await user.click(cover)
     act(() => {
@@ -105,5 +105,37 @@ describe('SomiApp: the bookmark ribbon closes the book', () => {
     })
     expect(world.state.cover.phase).toBe('gone')
     expect(shell).toHaveAttribute('data-book', 'open')
+  })
+
+  it('lifts the strap under the pointer and for the keyboard, and lays it down again once fastened', async () => {
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    const { world, shell } = setup()
+    const strap = screen.getByRole('button', { name: '扣上書扣，闔上故事書' })
+    expect(world.state.clasp.lifted).toBe(false)
+    await user.hover(strap)
+    expect(world.state.clasp.lifted).toBe(true)
+    await user.unhover(strap)
+    expect(world.state.clasp.lifted).toBe(false)
+
+    act(() => strap.focus())
+    expect(world.state.clasp.lifted).toBe(true)
+    await user.keyboard('{Enter}')
+    expect(shell).toHaveAttribute('data-book', 'closed')
+    expect(world.state.clasp.lifted).toBe(false)
+  })
+
+  it('opens again at once when the reader changes their mind while the book is still shutting', async () => {
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    const { world } = setup()
+    await user.click(screen.getByRole('button', { name: '扣上書扣，闔上故事書' }))
+    act(() => {
+      vi.advanceTimersByTime(COVER_CLOSE_MS / 2)
+    })
+    await user.click(screen.getByRole('button', { name: '翻開 Somi 故事書' }))
+    expect(world.state.cover.phase).toBe('opening')
+    act(() => {
+      vi.advanceTimersByTime(COVER_OPEN_MS)
+    })
+    expect(world.state).toMatchObject({ cover: { phase: 'gone' }, book: { phase: 'standing' } })
   })
 })

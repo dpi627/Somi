@@ -26,7 +26,8 @@ export const COVER_COPY = {
   subtitle: '浮島故事書',
   hint: '翻開故事書',
   openLabel: '翻開 Somi 故事書',
-  closeLabel: '拉書籤闔上書本，回到封面',
+  closeTitle: '闔上故事書',
+  closeLabel: '扣上書扣，闔上故事書',
 } as const
 
 /** The accessible name of the record on the platter: what tapping it will do now. */

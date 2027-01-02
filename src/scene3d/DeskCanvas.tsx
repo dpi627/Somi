@@ -20,6 +20,7 @@ interface DeskCanvasProps {
  */
 export function DeskCanvas({ factory, state, worldRef, onAvailability, onLayout }: DeskCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const areaRef = useRef<HTMLDivElement>(null)
   const stateRef = useRef(state)
   stateRef.current = state
   const availabilityRef = useRef(onAvailability)
@@ -29,7 +30,8 @@ export function DeskCanvas({ factory, state, worldRef, onAvailability, onLayout 
 
   useEffect(() => {
     const container = containerRef.current
-    if (!container) return
+    const area = areaRef.current
+    if (!container || !area) return
     let disposed = false
     let world: DeskWorld | null = null
     let unsubscribe: (() => void) | null = null
@@ -46,6 +48,7 @@ export function DeskCanvas({ factory, state, worldRef, onAvailability, onLayout 
       try {
         const instance: DeskWorld = create({
           container,
+          area,
           initialState: stateRef.current,
           onContext(lost) {
             if (disposed || instance !== world) return
@@ -94,5 +97,9 @@ export function DeskCanvas({ factory, state, worldRef, onAvailability, onLayout 
     worldRef.current?.setState(state)
   }, [state, worldRef])
 
-  return <div ref={containerRef} className="somi-stage" aria-hidden="true" />
+  return (
+    <div ref={containerRef} className="somi-stage" aria-hidden="true">
+      <div ref={areaRef} className="somi-spread" />
+    </div>
+  )
 }

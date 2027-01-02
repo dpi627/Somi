@@ -5,9 +5,9 @@ export const PAGE_TURN_MS = 1120
 /** Half-way through the turn the spread under the leaf becomes the next scene (`data-scene` changes here). */
 export const PAGE_FOLD_MS = 560
 
-/** The cover swings over on its spine. */
-export const COVER_TURN_MS = 900
-/** The cover stands open: the scene's cards rise and the camera starts to glide down to the desk view. */
+/** The book shuts: the scene folds down, the cover turns over and the clasp comes round to hold it. */
+export const COVER_CLOSE_MS = 1300
+/** The cover lies open again and the scene starts to rise: the player comes back. */
 export const COVER_REVEAL_MS = 800
 /** The opening is over and the cover hotspot is removed. */
 export const COVER_OPEN_MS = 1600

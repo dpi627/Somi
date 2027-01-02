@@ -14,14 +14,18 @@ export interface Stage {
   dispose(): void
 }
 
-/** Pause presentation on hidden documents or context loss. */
-export function createStage(container: HTMLElement): Stage {
+/** Pause presentation on hidden documents or context loss. `area` is the part of the canvas most of the drawing fills. */
+export function createStage(container: HTMLElement, area = container): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
-  // Bound fill cost also on large high-DPI displays.
-  const pixelRatio = (width: number, height: number) =>
-    Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(1_400_000 / (width * height)))
+  // Bound fill cost also on large high-DPI displays. Empty sky around the drawing costs next to nothing.
+  const pixelRatio = () =>
+    Math.min(
+      window.devicePixelRatio || 1,
+      1.5,
+      Math.sqrt(1_400_000 / (Math.max(1, area.clientWidth) * Math.max(1, area.clientHeight))),
+    )
   const canvas = renderer.domElement
   canvas.style.display = 'block'
   canvas.style.width = '100%'
@@ -29,8 +33,15 @@ export function createStage(container: HTMLElement): Stage {
   container.appendChild(canvas)
 
   const size = { width: Math.max(1, container.clientWidth), height: Math.max(1, container.clientHeight) }
-  renderer.setPixelRatio(pixelRatio(size.width, size.height))
+  renderer.setPixelRatio(pixelRatio())
   renderer.setSize(size.width, size.height, false)
+
+  // The area can also move within an unchanged canvas.
+  const placeOf = (element: HTMLElement) => {
+    const { left, top, width, height } = element.getBoundingClientRect()
+    return [left, top, width, height].join()
+  }
+  let place = placeOf(area)
 
   const resizeListeners = new Set<(w: number, h: number) => void>()
   const contextListeners = new Set<(lost: boolean) => void>()
@@ -41,16 +52,22 @@ export function createStage(container: HTMLElement): Stage {
     if (!frame) return
     const width = Math.max(1, container.clientWidth)
     const height = Math.max(1, container.clientHeight)
-    const ratio = pixelRatio(width, height)
-    if (width === size.width && height === size.height && renderer.getPixelRatio() === ratio) return
-    size.width = width
-    size.height = height
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(width, height, false)
+    const ratio = pixelRatio()
+    const same = width === size.width && height === size.height && renderer.getPixelRatio() === ratio
+    const before = place
+    place = placeOf(area)
+    if (same && place === before) return
+    if (!same) {
+      size.width = width
+      size.height = height
+      renderer.setPixelRatio(ratio)
+      renderer.setSize(width, height, false)
+    }
     for (const listener of resizeListeners) listener(width, height)
   }
   const observer = new ResizeObserver(resize)
   observer.observe(container)
+  if (area !== container) observer.observe(area)
   window.addEventListener('resize', resize)
 
   let last: number | null = null

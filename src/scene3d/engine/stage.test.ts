@@ -99,3 +99,34 @@ it('bounds the drawing buffer for a 4K display', () => {
   expect(ratio * ratio * 3840 * 2160).toBeLessThanOrEqual(1_400_001)
   stage.dispose()
 })
+
+describe('the area the book lies in', () => {
+  const box = (width: number, height: number) => {
+    const el = document.createElement('div')
+    Object.defineProperties(el, { clientWidth: { value: width }, clientHeight: { value: height } })
+    return el
+  }
+
+  it('sets the sharpness, since the sky around it costs next to nothing', () => {
+    vi.stubGlobal('devicePixelRatio', 2)
+    const stages = [createStage(box(1440, 900)), createStage(box(1440, 900), box(1440, 592))]
+    const [whole, part] = stages.map((stage) => vi.mocked(stage.renderer.setPixelRatio).mock.calls[0][0])
+    expect(part).toBeGreaterThan(whole)
+    expect(part ** 2 * 1440 * 592).toBeLessThanOrEqual(1_400_001)
+    for (const stage of stages) stage.dispose()
+  })
+
+  it('reports a move within an unchanged canvas without resizing the canvas', () => {
+    const area = box(390, 463)
+    const stage = createStage(box(390, 844), area)
+    const moved = vi.fn()
+    stage.onResize(moved)
+    stage.setFrame(vi.fn())
+    expect(moved).not.toHaveBeenCalled()
+    area.getBoundingClientRect = () => new DOMRect(0, 40, 390, 463)
+    window.dispatchEvent(new Event('resize'))
+    expect(moved).toHaveBeenCalledExactlyOnceWith(390, 844)
+    expect(stage.renderer.setSize).toHaveBeenCalledTimes(1)
+    stage.dispose()
+  })
+})

@@ -248,13 +248,21 @@ button:active {
 .portrait[data-awake='true'] img:last-child {
   opacity: 1;
 }
-.somi-stage,
+/* The canvas covers the whole app, so the book can grow as it shuts without the canvas changing size. */
+.somi-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Where the open book goes, between the header and the player. */
+.somi-spread,
 .preview {
   position: absolute;
   inset: var(--top) 0 var(--below);
   pointer-events: none;
 }
-.somi-stage::before {
+.somi-stage::before,
+.somi-spread::before {
   content: '';
   position: absolute;
   bottom: 2%;
@@ -264,6 +272,20 @@ button:active {
   width: min(78vw, 92vh);
   border-radius: 100%;
   background: radial-gradient(ellipse at center, #47826d47, transparent 67%);
+  transition: opacity 0.6s;
+}
+/* The soft shadow on the clouds: one under the open book, a smaller one under the shut book. */
+.somi-stage::before {
+  bottom: 3%;
+  height: 9%;
+  width: min(74vw, 56vh);
+  opacity: 0;
+}
+[data-world='ready'][data-book='closed'] .somi-stage::before {
+  opacity: 1;
+}
+[data-world='ready'][data-book='closed'] .somi-spread::before {
+  opacity: 0;
 }
 .somi-stage canvas {
   position: relative;
@@ -289,7 +311,7 @@ button:active {
   visibility: hidden;
 }
 .pc-book,
-.somi-ribbon,
+.somi-clasp,
 .somi-cover-book {
   position: absolute;
 }
@@ -301,32 +323,30 @@ button:active {
 .pc-book:active {
   cursor: grabbing;
 }
-.somi-ribbon {
-  top: var(--top);
-  right: 6%;
+/* The 3D clasp shows through this button once it is in place. Without 3D it turns into an ordinary one. */
+.somi-clasp {
   z-index: 2;
-  width: 46px;
-  height: 46px;
-  isolation: isolate;
+  border-radius: 24px;
+  visibility: hidden;
 }
-.somi-ribbon::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(#be4127, #e05231 39%, #c53823);
-  border-radius: 5px 5px 0 0;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+.somi-clasp[data-placed] {
+  visibility: visible;
+  overflow: hidden;
+  color: transparent;
 }
-.somi-ribbon {
-  color: #fff5cf;
-  display: grid;
-  place-items: center;
-  padding-bottom: 6px;
-  rotate: -3deg;
+.somi-clasp[data-placed] .icon {
+  display: none;
 }
-.somi-ribbon:focus-visible {
-  box-shadow: inset 0 0 0 4px #293c66;
+[data-world='unavailable'] .somi-clasp {
+  visibility: visible;
+  top: calc(var(--top) + 8px);
+  right: 6%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px 11px;
+  background: var(--cream);
+  box-shadow: var(--ledge);
 }
 [data-debug-hotspots='true'] [data-hotspot] {
   outline: 2px dashed coral;
@@ -650,9 +670,6 @@ button:active {
 [data-book='closed'] :is(.somi-footer, .somi-desk, .albums, .tools) {
   visibility: hidden;
 }
-[data-book='closed'] .somi-stage {
-  bottom: 80px;
-}
 .somi-cover {
   position: absolute;
   inset: 0;
@@ -675,6 +692,9 @@ button:active {
   border-radius: 40px;
   box-shadow: var(--ledge);
   font-size: 20px;
+}
+[data-world='ready'] .somi-cover-book span {
+  display: none;
 }
 .somi-cover[data-state='opening'] {
   opacity: 0;
@@ -821,13 +841,7 @@ button:active {
     justify-self: end;
     margin-right: 6px;
   }
-  .somi-ribbon::before {
-    clip-path: polygon(12% 8%, 88% 8%, 88% 90%, 50% 75%, 12% 90%);
-  }
-  .somi-ribbon .icon {
-    width: 20px;
-  }
-  .somi-stage::before {
+  .somi-spread::before {
     bottom: max(0px, calc(50% - 37vw));
     height: min(10vw, 17%);
   }
@@ -843,7 +857,7 @@ button:active {
     --rack: 0px;
     --dock: 70px;
   }
-  .somi-stage {
+  .somi-spread {
     left: calc(142px + var(--edge));
     right: calc(86px + var(--edge));
   }
@@ -1035,7 +1049,7 @@ button:active {
   .passport .icon-star {
     display: none;
   }
-  .somi-stage {
+  .somi-spread {
     right: 52px;
   }
   .somi-desk {
@@ -1101,10 +1115,6 @@ button:active {
     width: 48px;
     height: 48px;
   }
-}
-.somi-app[data-book='closed'] .somi-stage {
-  left: 0;
-  right: 0;
 }
 .bt-platter .icon-stop {
   width: 19px;

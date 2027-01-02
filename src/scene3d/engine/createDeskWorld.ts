@@ -9,20 +9,24 @@ import {
   MeshBasicMaterial,
   OrthographicCamera,
   Scene,
-  Vector3,
 } from 'three'
+import { HOVER, onOpenBook, storybook } from '../../island/book'
+import { CLASP_CORNERS, CLASP_TIP } from '../../island/clasp'
+import { mix, smooth, stretch, towards } from '../../island/easing'
 import { pageEffects } from '../../island/effects'
-import { binding, closedBook } from '../../island/book'
-import { towards } from '../../island/easing'
 import { makeFriend, poseAt } from '../../island/friends'
 import { albumProps, habitat } from '../../island/habitat'
 import { group, release, toys } from '../../island/toys'
-import type { DeskWorldFactory, HotspotRects, WorldState } from '../contract'
-import { COVER_REVEAL_MS, DOZE_MS, PAGE_FOLD_MS, WAKE_MS } from '../timings'
+import type { DeskWorldFactory, HotspotRects, ScreenRect, WorldState } from '../contract'
+import { COVER_CLOSE_MS, COVER_OPEN_MS, DOZE_MS, PAGE_FOLD_MS, WAKE_MS } from '../timings'
 import { createStage } from './stage'
 
-const smooth = (x: number) => x * x * (3 - 2 * x)
-const fraction = (ms: number, length: number) => Math.min(1, Math.max(0, ms / length))
+/** World units the open book needs: its turned left corner, across to the end of the clasp. */
+const OPEN = { left: 5.48, right: CLASP_TIP + 0.1, height: 7.25 }
+/** And the shut one, standing up. */
+const SHUT = { width: 5.3, height: 6.15 }
+/** Where the main friend sits on the page. */
+const SEAT = { x: 0.43, y: 0.51, z: 0.58, size: 1.38 }
 
 function contactShadow(x: number, z: number, width: number, y: number) {
   const shape = new CircleGeometry(1, 32)
@@ -46,8 +50,8 @@ function spread(state: WorldState) {
   const buddy = makeFriend(island.friend)
   const props = albumProps(book.sceneId)
   root.add(habitat(book.sceneId, island), props.root, main.root, buddy.root)
-  main.root.position.set(0.43, 0.51, 0.58)
-  main.root.scale.setScalar(1.38)
+  main.root.position.set(SEAT.x, SEAT.y, SEAT.z)
+  main.root.scale.setScalar(SEAT.size)
   main.root.rotation.y = -0.17
   buddy.root.position.set(-1.28, 0.5, 1.12)
   buddy.root.rotation.y = 0.38
@@ -78,14 +82,14 @@ function changed(a: WorldState, b: WorldState) {
   )
 }
 
-export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onContext }) => {
-  const stage = createStage(container)
+export const createDeskWorld: DeskWorldFactory = ({ container, area, initialState, onContext }) => {
+  const stage = createStage(container, area)
   const { renderer, canvas } = stage
   let state = initialState
   const scene = new Scene()
   const camera = new OrthographicCamera(-6, 6, 4, -4, 0.1, 80)
   camera.position.set(0, 10.6, 20)
-  camera.lookAt(0, 1, 0)
+  camera.lookAt(HOVER)
   camera.updateMatrixWorld()
   const sky = new HemisphereLight('#fffaff', '#ffd6c1', 2)
   const sun = new DirectionalLight('#fff3d6', 2.45)
@@ -101,77 +105,100 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
   const rim = new DirectionalLight('#ffe6b9', 1.42)
   rim.position.set(2, 4, -5)
   scene.add(sky, sun, rim)
-  const { book, turn } = binding()
+  const book = storybook()
   const effects = pageEffects()
-  book.add(effects.root)
-  book.rotation.y = -0.09
   let page = spread(state)
-  book.add(page.root)
-  const cover = closedBook()
+  book.root.add(effects.root, page.root)
   const hero = makeFriend('cloud-forest')
-  hero.root.position.set(0.23, -1.03, 0.42)
-  hero.root.scale.setScalar(1.39)
-  cover.add(hero.root)
-  cover.position.y = 1
-  cover.rotation.order = 'YXZ'
-  cover.rotation.set(-0.31, -0.28, 0.045)
-  scene.add(book, cover)
+  hero.root.position.set(0, -1.17, 0.08)
+  hero.root.scale.setScalar(1.56)
+  hero.root.traverse((o) => {
+    if (o instanceof Mesh) o.castShadow = true
+  })
+  book.face.add(hero.root)
+  scene.add(book.root)
 
   let elapsed = 0,
-    phaseStart = -PAGE_FOLD_MS,
-    coverStart = 0
+    phaseStart = -PAGE_FOLD_MS
   let dirty = true,
     shadow = true,
     accumulated = 0
-  /** Where the friends, the album's props and the tired head are on their way, each from 0 to 1. */
+  /** What is on its way from 0 to 1 or back: where it is heading, and how long the whole way takes there and back. */
   const goals = () => ({
-    wake: state.awake ? 1 : 0,
-    album: state.island.mode === 'focus' ? 1 : 0,
-    rest: state.status === 'completed' ? 1 : 0,
+    wake: [state.awake ? 1 : 0, WAKE_MS, DOZE_MS],
+    album: [state.island.mode === 'focus' ? 1 : 0, WAKE_MS, WAKE_MS],
+    rest: [state.status === 'completed' ? 1 : 0, DOZE_MS, DOZE_MS],
+    shut: [state.book.phase === 'closed' && state.cover.phase !== 'opening' ? 1 : 0, COVER_CLOSE_MS, COVER_OPEN_MS],
+    lift: [state.clasp.lifted ? 1 : 0, 200, 300],
   })
-  const at = goals()
+  type Motion = keyof ReturnType<typeof goals>
+  const at = Object.fromEntries(Object.entries(goals()).map(([key, [goal]]) => [key, goal])) as Record<Motion, number>
+
   let layoutListener: ((rects: HotspotRects) => void) | undefined
-  const project = (target: Group, x: number, y: number, z: number) => {
-    const ndc = target.localToWorld(new Vector3(x, y, z)).project(camera)
-    const r = canvas.getBoundingClientRect()
-    return { x: r.left + ((ndc.x + 1) * r.width) / 2, y: r.top + ((1 - ndc.y) * r.height) / 2 }
+  /** How the camera frames the open and the shut book: pixels per unit, and where HOVER falls on the screen. */
+  let lying = { unit: 1, x: 0, y: 0 },
+    standing = lying,
+    view = canvas.getBoundingClientRect()
+  /** Where a point of the open book falls on the screen, whatever the book is doing right now. */
+  const onPage = (x: number, y: number, z: number) => {
+    const p = onOpenBook(x, y, z).applyMatrix4(camera.matrixWorldInverse)
+    return { x: lying.x + p.x * lying.unit, y: lying.y - p.y * lying.unit }
   }
-  const scale = () => stage.size.width / (camera.right * 2)
+  const centred = ({ unit, x, y }: typeof lying, width: number, height: number): ScreenRect => ({
+    left: x - (width * unit) / 2,
+    top: y - (height * unit) / 2,
+    width: width * unit,
+    height: height * unit,
+  })
   const layout = () => {
     if (!layoutListener) return
-    const { left, top, width, height } = canvas.getBoundingClientRect()
-    const px = scale()
-    const ribbon = project(book, 2.85, -0.45, 3)
-    const w = Math.min(width, px * 10.9)
-    const h = Math.min(height, px * 6.95)
+    const strap = CLASP_CORNERS.map((corner) => onPage(...corner))
+    const left = Math.min(...strap.map((p) => p.x))
+    // Tall enough to hold the end of the strap when it lifts under the pointer.
+    const top = Math.min(...strap.map((p) => p.y)) - lying.unit * 0.55
     layoutListener(
       new Map([
-        ['book', { left: left + (width - w) / 2, top: top + (height - h) / 2, width: w, height: h }],
+        ['book', centred(lying, 10.9, 6.95)],
+        ['cover', centred(standing, SHUT.width, SHUT.height)],
         [
-          'cover',
+          'clasp',
           {
-            left: left + (width - 4.6 * px) / 2,
-            top: top + (height - 5.5 * px) / 2,
-            width: 4.6 * px,
-            height: 5.5 * px,
+            left,
+            top,
+            width: Math.max(...strap.map((p) => p.x)) - left,
+            height: Math.max(...strap.map((p) => p.y)) + 8 - top,
           },
         ],
-        ['ribbon', { left: ribbon.x - 23, top: ribbon.y - 23, width: 46, height: 46 }],
       ]),
     )
   }
-  const resize = (w: number, h: number) => {
-    const unit = Math.min(w / (state.book.phase === 'closed' ? 6.4 : 10.95), h / 7.25)
-    camera.right = w / (2 * unit)
-    camera.top = h / (2 * unit)
-    camera.left = -camera.right
-    camera.bottom = -camera.top
-    camera.updateProjectionMatrix()
+  const measure = () => {
+    view = canvas.getBoundingClientRect()
+    const page = area.getBoundingClientRect()
+    const unit = Math.min(page.width / (OPEN.left + OPEN.right), page.height / OPEN.height)
+    // The clasp reaches out on the right. On a narrow screen the book moves over to make room for it.
+    const over = Math.max(0, OPEN.right * unit - page.width / 2)
+    lying = { unit, x: page.left + page.width / 2 - over, y: page.top + page.height / 2 }
+    standing = {
+      unit: Math.min((view.width * 0.9) / SHUT.width, (view.height * 0.8) / SHUT.height),
+      x: view.left + view.width / 2,
+      y: view.top + view.height / 2,
+    }
     dirty = true
     layout()
   }
-  resize(stage.size.width, stage.size.height)
-  stage.onResize(resize)
+  const aim = (near: number) => {
+    const unit = mix(lying.unit, standing.unit, near)
+    const x = mix(lying.x, standing.x, near)
+    const y = mix(lying.y, standing.y, near)
+    camera.left = (view.left - x) / unit
+    camera.right = (view.right - x) / unit
+    camera.top = (y - view.top) / unit
+    camera.bottom = (y - view.bottom) / unit
+    camera.updateProjectionMatrix()
+  }
+  measure()
+  stage.onResize(measure)
   let retired = false
   const retireScene = () => {
     if (retired) return
@@ -189,50 +216,43 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
   function frame(dt: number) {
     accumulated += dt
     const reduced = state.reducedMotion
-    const goal = goals()
-    const settling = at.wake !== goal.wake || at.album !== goal.album || at.rest !== goal.rest
-    // Changes of pose get every frame. The slow idle life around them makes do with 25, or 8 in the dark.
-    const pace = settling ? 0 : state.status === 'zen' ? 0.12 : 1 / 25
+    const moves = Object.entries(goals()) as [Motion, number[]][]
+    const turned = reduced ? 1 : stretch(performance.now() - phaseStart, 0, PAGE_FOLD_MS)
+    const turning = state.book.phase === 'folding' && !reduced
+    const moving = turning || turned < 1 || moves.some(([key, [goal]]) => at[key] !== goal)
+    // Whatever changes place gets every frame. The slow idle life makes do with 25 a second, or 8 in the dark.
+    const pace = moving ? 0 : state.status === 'zen' ? 0.12 : 1 / 25
     if (!dirty && (reduced || accumulated < pace)) return
-    const step = reduced ? Infinity : accumulated
+    for (const [key, [goal, there, back]] of moves)
+      at[key] = towards(at[key], goal, reduced ? Infinity : accumulated, (goal ? there : back) / 1000)
     elapsed += accumulated
     accumulated = 0
-    at.wake = towards(at.wake, goal.wake, step, (goal.wake ? WAKE_MS : DOZE_MS) / 1000)
-    at.album = towards(at.album, goal.album, step, WAKE_MS / 1000)
-    at.rest = towards(at.rest, goal.rest, step, DOZE_MS / 1000)
-    const now = performance.now()
     const t = reduced ? 0 : elapsed
-    const opening = state.cover.phase === 'opening' && !reduced
-    const closed = state.book.phase === 'closed'
-    const turning = state.book.phase === 'folding' && !reduced
-    const progress = reduced ? 1 : smooth(fraction(now - phaseStart, PAGE_FOLD_MS))
-    cover.visible = closed
-    book.visible = !closed
-    if (closed) {
-      const open = opening ? smooth(fraction(now - coverStart, COVER_REVEAL_MS)) : 0
-      cover.position.y = 1 + 0.075 * Math.sin(1.75 * t)
-      cover.rotation.y = -0.28 + open * 1.72 + (state.cover.pressed ? 0.17 : state.cover.stir ? 0.09 : 0)
-      cover.scale.setScalar(1 - open * 0.8)
-      hero.tick(t, poseAt(0), false)
-    } else {
-      const rise = turning ? 1 - progress : progress
-      page.root.scale.y = Math.max(0.001, rise)
-      page.root.visible = rise > 0.015
-      turn.visible = turning || progress < 1
-      turn.rotation.z =
-        state.book.turn === 1
-          ? ((turning ? progress : 1 + progress) * Math.PI) / 2
-          : ((turning ? 2 - progress : 1 - progress) * Math.PI) / 2
-      book.position.y = 0
-      effects.root.visible = rise > 0.98
+    const { rise, near } = book.pose(at.shut, at.lift)
+    aim(near)
+    const progress = smooth(turned)
+    const up = rise * (turning ? 1 - progress : progress)
+    page.root.visible = up > 0.015
+    page.root.scale.y = Math.max(0.001, up)
+    effects.root.visible = up > 0.98
+    book.turn.visible = rise === 1 && (turning || progress < 1)
+    book.turn.rotation.z =
+      state.book.turn === 1
+        ? ((turning ? progress : 1 + progress) * Math.PI) / 2
+        : ((turning ? 2 - progress : 1 - progress) * Math.PI) / 2
+    if (page.root.visible) {
       effects.tick(state, t)
       page.main.tick(t, poseAt(at.wake, at.rest), state.turntable.spinning)
       page.buddy.tick(t, poseAt(at.wake), state.turntable.spinning)
       page.props.show(at.album)
     }
-    // Only rebuild the shadow texture while the page geometry changes.
-    renderer.shadowMap.needsUpdate = shadow || settling || turn.visible
-    shadow = turn.visible
+    if (near > 0) {
+      hero.tick(t, poseAt(0), false)
+      book.root.position.y += 0.075 * Math.sin(1.75 * t) * near
+    }
+    // Only rebuild the shadow texture while the geometry changes.
+    renderer.shadowMap.needsUpdate = shadow || moving
+    shadow = moving
     renderer.render(scene, camera)
     dirty = false
   }
@@ -248,28 +268,24 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
       next.reducedMotion !== state.reducedMotion ||
       next.motion !== state.motion ||
       next.book !== state.book ||
+      next.clasp.lifted !== state.clasp.lifted ||
       next.cover.phase !== state.cover.phase ||
       next.cover.stir !== state.cover.stir ||
       next.cover.pressed !== state.cover.pressed
     if (rebuild) {
       release(page.root)
       page = spread(next)
-      book.add(page.root)
+      book.root.add(page.root)
       shadow = true
     }
+    const folding = next.book.phase === 'folding'
     if (
-      next.book.phase !== state.book.phase ||
       next.book.sceneId !== state.book.sceneId ||
-      (next.book.phase === 'folding' && next.turntable.trackId !== state.turntable.trackId)
+      folding !== (state.book.phase === 'folding') ||
+      (folding && next.turntable.trackId !== state.turntable.trackId)
     )
       phaseStart = performance.now()
-    if (next.cover.phase !== state.cover.phase) {
-      coverStart = performance.now()
-      shadow = true
-    }
-    const opening = (next.book.phase === 'closed') !== (state.book.phase === 'closed')
     state = next
-    if (opening) resize(stage.size.width, stage.size.height)
     const night = state.island.light === 'night',
       dusk = state.island.light === 'dusk'
     sun.color.set(night ? '#b2ccff' : dusk ? '#ffc394' : '#fff3dc')
@@ -282,9 +298,9 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
   return {
     setState: apply,
     pick(x, y) {
-      const pos = project(page.main.root, 0, 0.8 + 0.2 * at.wake, 0)
-      const radius = Math.max(24, scale() * 1.09)
-      return Math.hypot(x - pos.x, y - pos.y) <= radius ? { kind: 'animal', trackId: state.book.sceneId } : null
+      const friend = onPage(SEAT.x, SEAT.y + SEAT.size * (0.8 + 0.2 * at.wake), SEAT.z)
+      const radius = Math.max(24, lying.unit * 1.09)
+      return Math.hypot(x - friend.x, y - friend.y) <= radius ? { kind: 'animal', trackId: state.book.sceneId } : null
     },
     onLayout(fn) {
       layoutListener = fn

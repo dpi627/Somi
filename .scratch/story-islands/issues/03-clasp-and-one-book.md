@@ -1,6 +1,6 @@
 # 03 書扣與同一本書的開闔
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 01
 
 ## What to build
@@ -13,10 +13,12 @@ Blocked by: 01
 
 ## Acceptance criteria
 
-- [ ] 滑鼠、觸控與鍵盤都能開闔，點按範圍至少 44 × 44px。
-- [ ] 開闔時書的大小和位置連續，沒有閃白或跳動。
-- [ ] 闔書仍以 1.5 秒淡出暫停音樂，開站仍直接進故事頁。
-- [ ] context loss 後依最新狀態重建。reduced motion 時直接到位。
-- [ ] `npm run typecheck`、`npm test`、`npm run build`、`npm run check-size` 通過。
+- [x] 滑鼠、觸控與鍵盤都能開闔，點按範圍至少 44 × 44px。
+- [x] 開闔時書的大小和位置連續，沒有閃白或跳動。
+- [x] 闔書仍以 1.5 秒淡出暫停音樂，開站仍直接進故事頁。
+- [x] context loss 後依最新狀態重建。reduced motion 時直接到位。
+- [x] `npm run typecheck`、`npm test`、`npm run build`、`npm run check-size` 通過。
 
 ## Comments
+
+- 2027-01-02：`storybook().pose(shut)` 用 0（攤開）到 1（闔上）一個數值畫出整本書，開與闔是同一條路線的兩個方向，所以能隨時折返。左半本繞書脊翻到右半本上，封面圖就畫在左封面的底面。畫布改為鋪滿整個 app，開闔時不再改變大小，鏡頭在兩種構圖之間連續縮放。像素上限改以書本所在的區域計算，清晰度不變。手機直向為了放下扣帶，書縮小約 8%。

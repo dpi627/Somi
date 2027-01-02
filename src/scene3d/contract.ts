@@ -4,7 +4,7 @@ import type { Island } from '../island/preferences'
 import type { ActivePanel, AppStatus, NoiseType, TrackId } from '../types/somi'
 
 /** Every 3D object a reader can reach has a transparent DOM hotspot laid over its projection on screen. */
-export type HotspotId = 'cover' | 'book' | 'ribbon' | 'platter' | 'knob' | 'mute' | 'coil' | 'fan' | 'owl' | `sleeve:${TrackId}`
+export type HotspotId = 'cover' | 'book' | 'clasp' | 'platter' | 'knob' | 'mute' | 'coil' | 'fan' | 'owl' | `sleeve:${TrackId}`
 
 /** A rectangle in viewport CSS pixels. */
 export interface ScreenRect {
@@ -50,6 +50,8 @@ export interface WorldState {
   readonly motion: 'live' | 'still'
   /** `pressed`: a finger is down on the shut book; it glows and lifts a crack, about to open. */
   readonly cover: { readonly phase: CoverPhase; readonly stir: CoverStir; readonly pressed: boolean }
+  /** The flat strap beside the open book raises its end while the reader is over its button. */
+  readonly clasp: { readonly lifted: boolean }
   readonly book: {
     /** The scene the spread shows now (it changes half-way through a page turn). */
     readonly sceneId: TrackId
@@ -97,6 +99,8 @@ export interface DeskWorld {
 export interface DeskWorldOptions {
   /** The world creates its own canvas inside this element. */
   readonly container: HTMLElement
+  /** The part of the container the open book fills. The shut one comes forward and uses all of it. */
+  readonly area: HTMLElement
   readonly initialState: WorldState
   /** Keep the canvas alive on loss. The owner replaces the world when its context returns. */
   readonly onContext?: (lost: boolean) => void

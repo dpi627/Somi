@@ -3,7 +3,7 @@ import { COVER_COPY } from '../data/copy'
 import type { CoverStir } from '../scene3d/contract'
 import { COVER_OPEN_MS, COVER_REVEAL_MS, STIR_DELAY_MAX_MS, STIR_DELAY_MIN_MS, STIR_IDLE_MS, STIR_MS } from '../scene3d/timings'
 
-export { COVER_OPEN_MS, COVER_REVEAL_MS, COVER_TURN_MS, STIR_DELAY_MAX_MS, STIR_DELAY_MIN_MS, STIR_IDLE_MS, STIR_MS } from '../scene3d/timings'
+export { COVER_OPEN_MS, COVER_REVEAL_MS, STIR_DELAY_MAX_MS, STIR_DELAY_MIN_MS, STIR_IDLE_MS, STIR_MS } from '../scene3d/timings'
 
 type StirKind = Exclude<CoverStir, null>
 

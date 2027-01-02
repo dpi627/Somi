@@ -105,6 +105,7 @@ export function SomiApp({
   const [dropReady, setDropReady] = useState(false)
   const [recordDrag, setRecordDrag] = useState<RecordDragState | null>(null)
   const [coverState, setCoverState] = useState<CoverState>(CLOSED_COVER)
+  const [claspLifted, setClaspLifted] = useState(false)
   /** The reader closed the book and is back at its cover (the cover takes focus then, not on first load). */
   const [coverReturned, setCoverReturned] = useState(false)
   const [pageHidden, setPageHidden] = useState(isPageHidden)
@@ -446,8 +447,8 @@ export function SomiApp({
     if (error || playStatus === 'completed') clearReveal()
   }, [error, playStatus, clearReveal])
 
-  /** The ribbon pulled: the cover swings shut over the spread and the camera rises back to it. The music stops with it,
-   *  since nothing on the desk can be reached while the book is shut. */
+  /** The clasp fastened: the cover turns over the spread and the book is picked up to face the reader. The music stops
+   *  with it, since nothing on the desk can be reached while the book is shut. */
   const handleCloseBook = useCallback(() => {
     setError(false)
     const currentStatus = playStatusRef.current
@@ -460,6 +461,7 @@ export function SomiApp({
     activePanelRef.current = 'none'
     setActivePanel('none')
     setCoverState(CLOSED_COVER)
+    setClaspLifted(false)
     setCoverReturned(true)
     setBookOpen(false)
     setCoverPresent(true)
@@ -481,6 +483,7 @@ export function SomiApp({
       stir: coverPresent ? coverState.stir : null,
       pressed: coverPresent && coverState.pressed,
     },
+    claspLifted,
     book: spread,
     reveal,
     trackId,
@@ -613,17 +616,22 @@ export function SomiApp({
           {status === 'completed' && !reveal && (
             <p className="message complete">{work ? '工作時間到，休息一下吧' : '晚安，祝你好夢'}</p>
           )}
-          {/* The bookmark ribbon trailing from the open book: pulling it closes the book back to its cover */}
+          {/* The clasp lying flat beside the open book. Without 3D this is an ordinary button */}
           {bookOpen && !coverPresent && (
             <button
               type="button"
-              className="somi-hotspot somi-ribbon"
-              data-hotspot="ribbon"
+              className="somi-hotspot somi-clasp"
+              data-hotspot="clasp"
               aria-label={COVER_COPY.closeLabel}
-              title="闔上故事書"
+              title={COVER_COPY.closeTitle}
               onClick={handleCloseBook}
+              onPointerEnter={() => setClaspLifted(true)}
+              onPointerLeave={() => setClaspLifted(false)}
+              onFocus={() => setClaspLifted(true)}
+              onBlur={() => setClaspLifted(false)}
             >
               <Icon name="book" />
+              {COVER_COPY.closeTitle}
             </button>
           )}
 

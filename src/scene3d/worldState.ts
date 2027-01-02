@@ -9,6 +9,7 @@ export interface WorldInputs {
   reducedMotion: boolean
   pageHidden: boolean
   cover: { phase: CoverPhase; stir: CoverStir; pressed: boolean }
+  claspLifted: boolean
   book: { sceneId: TrackId; phase: BookPhase; turn: TurnDirection }
   reveal: RevealState | null
   trackId: TrackId
@@ -39,6 +40,7 @@ export function deriveWorldState(inputs: WorldInputs): WorldState {
     reducedMotion: inputs.reducedMotion,
     motion: inputs.pageHidden ? 'still' : 'live',
     cover: inputs.cover,
+    clasp: { lifted: inputs.claspLifted },
     book: inputs.book,
     reveal: inputs.reveal,
     turntable: {

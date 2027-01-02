@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Box3, InstancedMesh, Matrix4, Mesh, Vector3, type Object3D } from 'three'
 import { TRACK_IDS } from '../data/tracks'
-import { binding, closedBook } from './book'
+import { HOVER, storybook } from './book'
+import { CLASP_TIP, clasp } from './clasp'
 import { makeFriend, poseAt } from './friends'
 import { albumProps, habitat } from './habitat'
 import { release } from './toys'
@@ -62,20 +63,74 @@ describe('story islands', () => {
   })
 
   it('keeps all the book vertices finite and disposes allocated meshes', () => {
-    for (const model of [binding().book, closedBook()]) {
-      let pending = 0
-      model.traverse((obj) => {
-        if (!(obj instanceof Mesh)) return
-        expect(obj.geometry.attributes.position.array.every(Number.isFinite)).toBe(true)
-        if (obj instanceof InstancedMesh) {
-          pending++
-          obj.addEventListener('dispose', () => pending--)
-        }
-      })
-      expect(pending).toBeGreaterThan(0)
-      release(model)
-      expect(pending).toBe(0)
-    }
+    const { root } = storybook()
+    let pending = 0
+    root.traverse((obj) => {
+      if (!(obj instanceof Mesh)) return
+      expect(obj.geometry.attributes.position.array.every(Number.isFinite)).toBe(true)
+      if (obj instanceof InstancedMesh) {
+        pending++
+        obj.addEventListener('dispose', () => pending--)
+      }
+    })
+    expect(pending).toBeGreaterThan(0)
+    release(root)
+    expect(pending).toBe(0)
+  })
+})
+
+describe('storybook', () => {
+  const book = storybook()
+  const sizeAt = (shut: number) => {
+    const { rise, near } = book.pose(shut)
+    const bounds = drawn(book.root)
+    return { rise, near, bounds, size: bounds.getSize(new Vector3()) }
+  }
+
+  it('lies open with the clasp flat beside it, and stands shut with the clasp round its edge', () => {
+    const open = sizeAt(0)
+    expect(open).toMatchObject({ rise: 1, near: 0 })
+    expect(open.size.y).toBeLessThan(1.2)
+    expect(-open.bounds.min.x).toBeCloseTo(5.39, 1)
+    expect(open.bounds.max.x).toBeCloseTo(CLASP_TIP, 1)
+
+    const shut = sizeAt(1)
+    expect(shut).toMatchObject({ rise: 0, near: 1 })
+    expect(shut.size.y).toBeGreaterThan(5.9)
+    expect(shut.size.x).toBeLessThan(5.6)
+    // Held up in front of the reader, where the camera is looking.
+    const middle = shut.bounds.getCenter(new Vector3())
+    expect(middle.distanceTo(HOVER)).toBeLessThan(0.45)
+  })
+
+  it('moves between the two without a jump, and retraces its steps when the reader changes their mind', () => {
+    const steps = 130
+    const corners = Array.from({ length: steps + 1 }, (_, i) => {
+      const { bounds } = sizeAt(i / steps)
+      return [...bounds.min.toArray(), ...bounds.max.toArray()]
+    })
+    const jumps = corners.slice(1).map((next, i) => Math.max(...next.map((v, k) => Math.abs(v - corners[i][k]))))
+    // The cover travels some ten units in 1.3 seconds. At 100 steps a second no step may leap.
+    expect(Math.max(...jumps)).toBeLessThan(0.45)
+    const back = sizeAt(0.5).bounds
+    expect([...back.min.toArray(), ...back.max.toArray()]).toEqual(corners[steps / 2])
+  })
+
+  it('puts the scene away before the cover turns', () => {
+    expect(sizeAt(0.13).rise).toBeLessThan(0.6)
+    expect(sizeAt(0.26).rise).toBe(0)
+    expect(sizeAt(0.16).size.y).toBeLessThan(1.2)
+  })
+
+  it('raises the end of the flat strap under the pointer', () => {
+    const { root, pose } = clasp()
+    pose(0, 0, 0)
+    const flat = drawn(root).max
+    pose(0, 1, 0)
+    const lifted = drawn(root).max
+    expect(lifted.y).toBeGreaterThan(flat.y + 0.25)
+    expect(lifted.x).toBeGreaterThan(flat.x - 0.3)
+    release(root)
   })
 })
 

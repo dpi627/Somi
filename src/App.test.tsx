@@ -114,7 +114,7 @@ describe('SomiApp tracer bullet', () => {
       const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
       render(<App />)
       expect(getBook()).toHaveAttribute('data-phase', 'standing')
-      await user.click(screen.getByRole('button', { name: /拉書籤/ }))
+      await user.click(screen.getByRole('button', { name: /書扣/ }))
 
       const cover = screen.getByRole('button', { name: '翻開 Somi 故事書' })
       expect(getBook()).toHaveAttribute('data-phase', 'closed')
