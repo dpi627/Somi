@@ -1,8 +1,24 @@
 import { Group, type Object3D } from 'three'
 import type { TrackId } from '../types/somi'
 import type { Island } from './preferences'
-import { picnic, pineSkirt, seashore, stringLights, terrain, wetland } from './habitatDetails'
+import {
+  awning,
+  lantern,
+  picnic,
+  PICNIC,
+  PICNIC_TURN,
+  pineSkirt,
+  seashore,
+  stationery,
+  stringLights,
+  terrain,
+  wetland,
+} from './habitatDetails'
+import { spring } from './easing'
 import { group, toys, type Toys } from './toys'
+
+/** Height of the grass above the page. */
+const LAND_Y = 0.45
 
 const seasons = {
   spring: ['#9ed653', '#34a86c', '#76c646', '#ffa2b5', '#fff2df'],
@@ -11,7 +27,7 @@ const seasons = {
   winter: ['#eaf6ff', '#257e78', '#69c6c3', '#f5fafc', '#ff7076'],
 }
 
-function cottage(t: Toys, p: Group, work: boolean, roof: string) {
+function cottage(t: Toys, p: Group, roof: string) {
   const { box, orb, hoop, tube } = t
   const butter = '#ffdf91',
     wood = '#a05032'
@@ -44,9 +60,6 @@ function cottage(t: Toys, p: Group, work: boolean, roof: string) {
   box(p, wood, 0.56, 0.8, 1, 0.05, 0.51, 0.04)
   box(p, wood, 0.56, 0.8, 1, 0.51, 0.05, 0.05)
   box(p, wood, 0.56, 0.46, 1, 0.76, 0.11, 0.23)
-  if (work)
-    for (let i = 0; i < 6; i++)
-      box(p, i % 2 ? '#fff3b7' : '#ee6542', 0.24 + i * 0.13, 1.19, 1.13, 0.14, 0.09, 0.59).rotation.x = 0.35
   for (const x of [-1.1, 1.1]) {
     box(p, wood, x, 0.78, 0, 0.04, 0.72, 0.83)
     box(p, '#ffdf74', x * 1.02, 0.78, 0, 0.026, 0.58, 0.67)
@@ -80,6 +93,53 @@ function windmill(t: Toys, p: Group) {
   orb(p, '#f1982e', 0, 2.13, 1.06, 0.25)
 }
 
+/** The house, lighthouse or windmill, and everything fixed to its walls. */
+function homestead(land: Group, id: TrackId) {
+  const base = group(land, -1.69, 0, -0.94, id === 'starry-paddies' ? 0.92 : 1.02)
+  base.rotation.y = 0.34
+  return base
+}
+
+/**
+ * The few things that belong to one album: an awning and a stack of books for work, a lantern for sleep. Each pops up
+ * from where it stands, so changing albums never rebuilds the page.
+ */
+export function albumProps(id: TrackId) {
+  const root = new Group()
+  const land = group(root, 0, LAND_Y)
+  const sea = id === 'moon-tide',
+    field = id === 'starry-paddies'
+  const ground = { 'cloud-forest': 0.075, 'firefly-creek': 0.192, 'moon-tide': 0.131 } as Partial<Record<TrackId, number>>
+  const prop = (parent: Group, x: number, y: number, z: number, build: (kit: Toys, p: Group) => void) => {
+    const p = group(parent, x, y, z)
+    const kit = toys()
+    build(kit, p)
+    kit.bake(p)
+    return p
+  }
+  const work = [prop(land, 1.786, ground[id] ?? 0.009, 0.741, (kit, p) => stationery(kit, p, sea))]
+  const sleep: Group[] = []
+  if (!sea && !field) work.push(prop(homestead(land, id), 0.565, 1.29, 0.93, awning))
+  if (id === 'cloud-forest') {
+    const blanket = group(land, ...PICNIC)
+    blanket.rotation.y = PICNIC_TURN
+    sleep.push(prop(blanket, 0.916, 0.052, -0.251, lantern))
+  }
+  /** 0 shows the sleep album's things, 1 the work album's. The first lot is gone before the second arrives. */
+  function show(album: number) {
+    for (const [props, u] of [
+      [work, album * 2 - 1],
+      [sleep, 1 - album * 2],
+    ] as const) {
+      for (const p of props) {
+        p.visible = u > 0.02
+        p.scale.setScalar(Math.max(0.001, spring(Math.min(1, u))))
+      }
+    }
+  }
+  return { root, show }
+}
+
 export function habitat(id: TrackId, island: Island) {
   const root = new Group()
   const kit = toys()
@@ -93,12 +153,11 @@ export function habitat(id: TrackId, island: Island) {
   const wood = '#a85e32'
   // A rolled lip of moss follows the top of the pages.
   kit.add(terrain(), root, sea ? '#ffe09b' : field ? '#efcf5d' : grass, 0, 0.28, 0, 1, 0.35, 1)
-  const land = group(root, 0, 0.45)
-  const base = group(land, -1.69, 0, -0.94, field ? 0.92 : 1.02)
-  base.rotation.y = 0.34
+  const land = group(root, 0, LAND_Y)
+  const base = homestead(land, id)
   if (sea) lighthouse(kit, base)
   else if (field) windmill(kit, base)
-  else cottage(kit, base, island.mode === 'focus', bamboo ? '#198775' : creek ? '#398fae' : '#f35b36')
+  else cottage(kit, base, bamboo ? '#198775' : creek ? '#398fae' : '#f35b36')
 
   const skirt = sea ? null : pineSkirt()
   function tree(x: number, z: number, size: number, round = false) {
@@ -183,7 +242,7 @@ export function habitat(id: TrackId, island: Island) {
     }
   } else {
     for (let i = 0; i < 5; i++) orb(land, '#ffdb92', -1.82 + 0.29 * i, 0.005, 0.31 + i * 0.46, 0.39, 0.076, 0.216)
-    if (!bamboo && !field) picnic(kit, land, island.mode === 'focus')
+    if (!bamboo && !field) picnic(kit, land)
   }
   // Edging at the front of the cottage.
   for (let i = 0; i < 5; i++) {
@@ -235,17 +294,6 @@ export function habitat(id: TrackId, island: Island) {
       mushroom(2.321, 1.345, 0.59)
     }
     mushroom(-2.35, 1.13, 0.85)
-  }
-  if (island.mode === 'focus') {
-    // Pencil pot and books beside the laptop.
-    const desk = group(land, 1.786, creek ? 0.192 : sea ? 0.131 : field || bamboo ? 0.009 : 0.075, 0.741)
-    if (sea) box(desk, wood, 0.039, -0.081, -0.203, 1.179, 0.146, 1.182)
-    for (let j = 0; j < 3; j++)
-      box(desk, ['#f98335', '#fff4b6', '#2587a1'][j], 0, 0.089 + 0.18 * j, 0, 0.58, 0.17, 0.53).rotation.y = j * 0.38
-    tube(desk, '#ffe361', 0.368, 0.22, -0.36, 0.19, 0.45)
-    for (let i = 0; i < 3; i++)
-      tube(desk, ['#e24c42', '#5c52bc', '#1aa0a0'][i], 0.298 + i * 0.08, 0.56, -0.36, 0.034, 0.61).rotation.z =
-        0.32 - i * 0.32
   }
   if (!field && !sea) stringLights(kit, land, base)
   kit.bake(root)

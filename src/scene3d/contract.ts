@@ -43,6 +43,8 @@ export interface RecordDragState {
 export interface WorldState {
   readonly island: Island
   readonly status: AppStatus
+  /** The friends are up and at work. Otherwise they sleep, as their portraits do. */
+  readonly awake: boolean
   readonly reducedMotion: boolean
   /** `still` while the page is hidden: the render loop stops (the music does not). */
   readonly motion: 'live' | 'still'

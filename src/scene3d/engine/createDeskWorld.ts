@@ -13,11 +13,12 @@ import {
 } from 'three'
 import { pageEffects } from '../../island/effects'
 import { binding, closedBook } from '../../island/book'
-import { makeFriend } from '../../island/friends'
-import { habitat } from '../../island/habitat'
+import { towards } from '../../island/easing'
+import { makeFriend, poseAt } from '../../island/friends'
+import { albumProps, habitat } from '../../island/habitat'
 import { group, release, toys } from '../../island/toys'
 import type { DeskWorldFactory, HotspotRects, WorldState } from '../contract'
-import { PAGE_FOLD_MS, COVER_REVEAL_MS } from '../timings'
+import { COVER_REVEAL_MS, DOZE_MS, PAGE_FOLD_MS, WAKE_MS } from '../timings'
 import { createStage } from './stage'
 
 const smooth = (x: number) => x * x * (3 - 2 * x)
@@ -41,9 +42,10 @@ function contactShadow(x: number, z: number, width: number, y: number) {
 function spread(state: WorldState) {
   const { island, book } = state
   const root = new Group()
-  const main = makeFriend(book.sceneId, island.mode === 'focus')
-  const buddy = makeFriend(island.friend, false)
-  root.add(habitat(book.sceneId, island), main.root, buddy.root)
+  const main = makeFriend(book.sceneId)
+  const buddy = makeFriend(island.friend)
+  const props = albumProps(book.sceneId)
+  root.add(habitat(book.sceneId, island), props.root, main.root, buddy.root)
   main.root.position.set(0.43, 0.51, 0.58)
   main.root.scale.setScalar(1.38)
   main.root.rotation.y = -0.17
@@ -51,7 +53,8 @@ function spread(state: WorldState) {
   buddy.root.rotation.y = 0.38
   buddy.root.scale.setScalar(0.95)
   if (island.crowned) {
-    const crown = group(buddy.root, 0, 1.5, 0.34)
+    const crown = group(buddy.head, 0, 0.483, 0.46)
+    crown.rotation.x = 0.226
     const t = toys()
     t.tube(crown, '#ffa819', 0, 0, 0, 0.235, 0.125)
     for (let i = 0; i < 5; i++)
@@ -63,13 +66,12 @@ function spread(state: WorldState) {
   })
   const water = book.sceneId === 'moon-tide' || book.sceneId === 'firefly-creek'
   root.add(contactShadow(0.43, 0.62, 1.23, water ? 0.61 : 0.52), contactShadow(-1.28, 1.15, 0.84, 0.47))
-  return { root, main, buddy }
+  return { root, main, buddy, props }
 }
 
 function changed(a: WorldState, b: WorldState) {
   return (
     a.book.sceneId !== b.book.sceneId ||
-    a.island.mode !== b.island.mode ||
     a.island.friend !== b.island.friend ||
     a.island.season !== b.island.season ||
     a.island.crowned !== b.island.crowned
@@ -106,7 +108,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
   let page = spread(state)
   book.add(page.root)
   const cover = closedBook()
-  const hero = makeFriend('cloud-forest', false)
+  const hero = makeFriend('cloud-forest')
   hero.root.position.set(0.23, -1.03, 0.42)
   hero.root.scale.setScalar(1.39)
   cover.add(hero.root)
@@ -121,6 +123,13 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
   let dirty = true,
     shadow = true,
     accumulated = 0
+  /** Where the friends, the album's props and the tired head are on their way, each from 0 to 1. */
+  const goals = () => ({
+    wake: state.awake ? 1 : 0,
+    album: state.island.mode === 'focus' ? 1 : 0,
+    rest: state.status === 'completed' ? 1 : 0,
+  })
+  const at = goals()
   let layoutListener: ((rects: HotspotRects) => void) | undefined
   const project = (target: Group, x: number, y: number, z: number) => {
     const ndc = target.localToWorld(new Vector3(x, y, z)).project(camera)
@@ -180,9 +189,17 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
   function frame(dt: number) {
     accumulated += dt
     const reduced = state.reducedMotion
-    if (!dirty && (reduced || accumulated < (state.status === 'zen' ? 0.12 : 1 / 25))) return
+    const goal = goals()
+    const settling = at.wake !== goal.wake || at.album !== goal.album || at.rest !== goal.rest
+    // Changes of pose get every frame. The slow idle life around them makes do with 25, or 8 in the dark.
+    const pace = settling ? 0 : state.status === 'zen' ? 0.12 : 1 / 25
+    if (!dirty && (reduced || accumulated < pace)) return
+    const step = reduced ? Infinity : accumulated
     elapsed += accumulated
     accumulated = 0
+    at.wake = towards(at.wake, goal.wake, step, (goal.wake ? WAKE_MS : DOZE_MS) / 1000)
+    at.album = towards(at.album, goal.album, step, WAKE_MS / 1000)
+    at.rest = towards(at.rest, goal.rest, step, DOZE_MS / 1000)
     const now = performance.now()
     const t = reduced ? 0 : elapsed
     const opening = state.cover.phase === 'opening' && !reduced
@@ -196,7 +213,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
       cover.position.y = 1 + 0.075 * Math.sin(1.75 * t)
       cover.rotation.y = -0.28 + open * 1.72 + (state.cover.pressed ? 0.17 : state.cover.stir ? 0.09 : 0)
       cover.scale.setScalar(1 - open * 0.8)
-      hero.tick(t, false, reduced, false)
+      hero.tick(t, poseAt(0), false)
     } else {
       const rise = turning ? 1 - progress : progress
       page.root.scale.y = Math.max(0.001, rise)
@@ -209,11 +226,12 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
       book.position.y = 0
       effects.root.visible = rise > 0.98
       effects.tick(state, t)
-      page.main.tick(t, state.turntable.spinning, reduced, state.status === 'completed')
-      page.buddy.tick(t, state.turntable.spinning, reduced, false)
+      page.main.tick(t, poseAt(at.wake, at.rest), state.turntable.spinning)
+      page.buddy.tick(t, poseAt(at.wake), state.turntable.spinning)
+      page.props.show(at.album)
     }
     // Only rebuild the shadow texture while the page geometry changes.
-    renderer.shadowMap.needsUpdate = shadow || turn.visible
+    renderer.shadowMap.needsUpdate = shadow || settling || turn.visible
     shadow = turn.visible
     renderer.render(scene, camera)
     dirty = false
@@ -226,6 +244,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
       rebuild ||
       lighting ||
       next.status !== state.status ||
+      next.island.mode !== state.island.mode ||
       next.reducedMotion !== state.reducedMotion ||
       next.motion !== state.motion ||
       next.book !== state.book ||
@@ -263,7 +282,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, initialState, onC
   return {
     setState: apply,
     pick(x, y) {
-      const pos = project(page.main.root, 0, 0.8, 0)
+      const pos = project(page.main.root, 0, 0.8 + 0.2 * at.wake, 0)
       const radius = Math.max(24, scale() * 1.09)
       return Math.hypot(x - pos.x, y - pos.y) <= radius ? { kind: 'animal', trackId: state.book.sceneId } : null
     },

@@ -20,5 +20,10 @@ export const STIR_IDLE_MS = 3000
 export const STIR_DELAY_MIN_MS = 2000
 export const STIR_DELAY_MAX_MS = 12000
 
+/** Changing to the work album: eyes open, up on its feet, laptop out. */
+export const WAKE_MS = 1000
+/** And back to sleep, in less of a hurry. */
+export const DOZE_MS = 1800
+
 /** The paper tag beside a pressed animal fades out over this long after the finger lifts. */
 export const REVEAL_FADE_MS = 1500

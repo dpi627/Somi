@@ -33,6 +33,8 @@ export function deriveWorldState(inputs: WorldInputs): WorldState {
   const unlimited = inputs.timerMinutes === null
   return {
     status,
+    // The one place that decides whose eyes are open, for the 3D friends and the portraits alike
+    awake: inputs.island.mode === 'focus' && !completed,
     island: inputs.island,
     reducedMotion: inputs.reducedMotion,
     motion: inputs.pageHidden ? 'still' : 'live',

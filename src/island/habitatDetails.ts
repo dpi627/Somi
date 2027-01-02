@@ -59,18 +59,24 @@ export function stringLights(t: Toys, p: Group, chimney: Group) {
   }
 }
 
-export function picnic(t: Toys, p: Group, work: boolean) {
-  const { box, orb, tube, hoop } = t
-  const blanket = group(p, 0.83, 0.035, 0.84)
-  blanket.rotation.y = -0.113
+export const PICNIC = [0.83, 0.035, 0.84] as const
+export const PICNIC_TURN = -0.113
+
+export function picnic(t: Toys, p: Group) {
+  const { box } = t
+  const blanket = group(p, ...PICNIC)
+  blanket.rotation.y = PICNIC_TURN
   box(blanket, '#f57657', 0, 0, 0, 2.89, 0.065, 1.58)
   for (let i = -4; i <= 4; i++) {
     box(blanket, '#ffb59a', i * 0.317, 0.034, 0, 0.126, 0.008, 1.56)
     for (const s of [-1, 1]) box(blanket, '#ffecb4', i * 0.317, 0.008, s * 0.818, 0.077, 0.033, 0.112)
   }
   for (let i = -2; i <= 2; i++) box(blanket, '#ffdec3', 0, 0.04, i * 0.31, 2.85, 0.007, 0.119)
-  if (work) return
-  const lamp = group(blanket, 0.916, 0.052, -0.251)
+}
+
+/** The lantern on the picnic blanket, lit for the night. */
+export function lantern(t: Toys, lamp: Group) {
+  const { orb, tube, hoop } = t
   const metal = '#35635c'
   tube(lamp, metal, 0, 0.076, 0, 0.232, 0.157)
   tube(lamp, '#ffce49', 0, 0.159, 0, 0.246, 0.066)
@@ -79,6 +85,24 @@ export function picnic(t: Toys, p: Group, work: boolean) {
   orb(lamp, metal, 0, 0.632, 0, 0.242, 0.129, 0.242)
   hoop(lamp, metal, 0, 0.806, 0, 0.144)
   orb(lamp, '#ffac3f', 0, 0.709, 0, 0.078)
+}
+
+/** A striped shade over the cottage window, hung from the wall. */
+export function awning(t: Toys, p: Group) {
+  for (let i = 0; i < 6; i++)
+    t.box(p, i % 2 ? '#fff3b7' : '#ee6542', i * 0.13 - 0.325, -0.1, 0.2, 0.14, 0.09, 0.59).rotation.x = 0.35
+}
+
+/** Books and a pencil pot for the working day, on a plank where there is only water. */
+export function stationery(t: Toys, p: Group, plank: boolean) {
+  const { box, tube } = t
+  if (plank) box(p, '#a85e32', 0.039, -0.081, -0.203, 1.179, 0.146, 1.182)
+  for (let j = 0; j < 3; j++)
+    box(p, ['#f98335', '#fff4b6', '#2587a1'][j], 0, 0.089 + 0.18 * j, 0, 0.58, 0.17, 0.53).rotation.y = j * 0.38
+  tube(p, '#ffe361', 0.368, 0.22, -0.36, 0.19, 0.45)
+  for (let i = 0; i < 3; i++)
+    tube(p, ['#e24c42', '#5c52bc', '#1aa0a0'][i], 0.298 + i * 0.08, 0.56, -0.36, 0.034, 0.61).rotation.z =
+      0.32 - i * 0.32
 }
 
 export function wetland(t: Toys, p: Group, green: string) {

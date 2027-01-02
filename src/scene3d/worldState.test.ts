@@ -76,6 +76,14 @@ describe('deriveWorldState', () => {
     expect(deriveWorldState(inputs({ status: 'playing', noiseType: 'off' })).fan.running).toBe(false)
   })
 
+  it('opens the friends\' eyes for the work album until its timer runs out, and never for sleep', () => {
+    const island = inputs().island
+    for (const status of ['idle', 'loading', 'playing', 'zen', 'completed'] as const) {
+      expect(deriveWorldState(inputs({ status })).awake).toBe(false)
+      expect(deriveWorldState(inputs({ status, island: { ...island, mode: 'focus' } })).awake).toBe(status !== 'completed')
+    }
+  })
+
   it.each(['idle', 'loading', 'playing', 'zen', 'completed'] as const)('keeps %s intact when hiding a reduced-motion desk', (status) => {
     const visible = deriveWorldState(inputs({ status, reducedMotion: true }))
     expect(visible).toMatchObject({ status, motion: 'live', reducedMotion: true })
