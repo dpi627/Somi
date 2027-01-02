@@ -27,8 +27,8 @@ Somi 是台灣風景立體故事書與睡眠、工作音樂播放器。React、V
 
 ### 場景與互動
 
-- `src/scene3d/contract.ts` 定義 DeskWorld。DeskCanvas 傳入 WorldState，由 createDeskWorld 管理鏡頭、材質、陰影、逐幀更新和釋放。Three.js 僅能由動態入口匯入，模型與批次繪製在 `src/island/`。
-- `src/bedside/` 與 `src/world/` 保留手勢、鍵盤和無障礙操作。三維書本、封面和書籤由投影熱區接收操作。播放鍵和曲目等控制由 DOM 直接繪製，WebGL 失效時仍可使用。
+- `src/scene3d/contract.ts` 定義 DeskWorld。DeskCanvas 傳入 WorldState，由 createDeskWorld 管理鏡頭、材質、陰影、逐幀更新和釋放。Three.js 僅能由動態入口匯入，模型與批次繪製在 `src/island/`。角色和肖像是否睜眼都只看 `WorldState.awake`。
+- `src/bedside/` 與 `src/world/` 保留手勢、鍵盤和無障礙操作。三維書本、封面和書扣由投影熱區接收操作。播放鍵和曲目等控制由 DOM 直接繪製，WebGL 失效時仍可使用。
 - 隱藏分頁時停止繪製。減少動態模式支援即時切換。操作驗收涵蓋手機直橫向和桌面、動物故事、播放中切模式、快速換頁、計時、Zen 和 context loss。
 
 ### 音訊引擎（`src/audio/`）

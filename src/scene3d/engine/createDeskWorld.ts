@@ -186,12 +186,14 @@ export const createDeskWorld: DeskWorldFactory = ({ container, area, initialStat
   const measure = () => {
     view = canvas.getBoundingClientRect()
     const page = area.getBoundingClientRect()
-    const unit = Math.min(page.width / (OPEN.left + OPEN.right), page.height / OPEN.height)
+    // Never zero, even in a window too small to leave the book any room.
+    const fit = (...sizes: number[]) => Math.max(1, Math.min(...sizes))
+    const unit = fit(page.width / (OPEN.left + OPEN.right), page.height / OPEN.height)
     // The clasp reaches out on the right. On a narrow screen the book moves over to make room for it.
     const over = Math.max(0, OPEN.right * unit - page.width / 2)
     lying = { unit, x: page.left + page.width / 2 - over, y: page.top + page.height / 2 }
     standing = {
-      unit: Math.min((view.width * 0.9) / SHUT.width, (view.height * 0.8) / SHUT.height),
+      unit: fit((view.width * 0.9) / SHUT.width, (view.height * 0.8) / SHUT.height),
       x: view.left + view.width / 2,
       y: view.top + view.height / 2,
     }

@@ -4,10 +4,10 @@
 
 ## 操作
 
-- 先選一頁或直接按播放。工作專輯切換到有筆電的模型，睡眠專輯換回休息姿勢。曲目、場景、計時與播放狀態要能各自更新。
+- 先選一頁或直接按播放。切到工作專輯，動物睜眼、起身、打開筆電，切回睡眠專輯就坐下閉眼。曲目、場景、計時與播放狀態要能各自更新。
 - 時間影響色溫、天空與光線，季節決定地面與植栽。只替換需要的物件。小雨、螢火蟲與星光在「減少動態」下停用。
 - 螢幕閱讀器與鍵盤使用者可從播放器曲名讀取完整故事。每頁兩段故事，共用一顆星。靜音、暫停和模式切換不會影響收藏。
 
 ## 圖像來源
 
-[動物肖像](../public/friends/)由 [render-friends.mjs](../scripts/render-friends.mjs) 繪製 [Three.js 原創角色](../src/island/friends.ts)。[睡神圖示](../public/icons/)包含 Windows 原始匯出檔與[主畫面圖示](../README.md#睡神圖示)。所有貼圖和字型均從本機載入。
+[動物肖像](../public/friends/)由 [render-friends.mjs](../scripts/render-friends.mjs) 繪製 [Three.js 原創角色](../src/island/friends.ts)，每個角色有睡眠（asleep）與工作（awake）兩張。修改角色模型後要重畫。[睡神圖示](../public/icons/)包含 Windows 原始匯出檔與[主畫面圖示](../README.md#睡神圖示)。所有貼圖和字型均從本機載入。
