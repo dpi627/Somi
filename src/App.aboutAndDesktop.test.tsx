@@ -36,6 +36,7 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
     expect(screen.queryByRole('dialog', { name: '睡眠計時器' })).not.toBeInTheDocument()
 
     const dialog = screen.getByRole('dialog', { name: '關於 Somi' })
+    expect(dialog).not.toHaveTextContent('加入主畫面')
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(infoButton.closest('[inert]')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: '關閉關於視窗' })).toHaveFocus()
@@ -81,6 +82,33 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
     await user.click(closeButton)
     expect(screen.queryByRole('dialog', { name: '關於 Somi' })).not.toBeInTheDocument()
     expect(rootShell).toHaveAttribute('data-active-panel', 'none')
+  })
+
+  it('shows the Safari steps for adding Somi to the iPhone Home Screen in About', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'iPhone', standalone: false })
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    render(<SomiApp soundEngine={new FakeSoundEngine()} platform={new FakePlatformAdapter(false)} />)
+
+    await user.click(screen.getByRole('button', { name: '關於 Somi' }))
+    const about = screen.getByRole('dialog', { name: '關於 Somi' })
+    expect(about).toHaveTextContent(/Safari.*分享.*加入主畫面.*打開為網頁 App.*「加入」/)
+  })
+
+  it.each([
+    { standalone: true, displayMode: 'browser' },
+    { standalone: false, displayMode: 'standalone' },
+  ])('hides installation steps on Home Screen launches ($standalone, $displayMode)', async ({ standalone, displayMode }) => {
+    vi.stubGlobal('navigator', { userAgent: 'iPhone', standalone })
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === `(display-mode: ${displayMode})`,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    render(<SomiApp soundEngine={new FakeSoundEngine()} platform={new FakePlatformAdapter(false)} />)
+
+    await user.click(screen.getByRole('button', { name: '關於 Somi' }))
+    expect(screen.getByRole('dialog', { name: '關於 Somi' })).not.toHaveTextContent('加入主畫面')
   })
 
   it('pauses the 15s Zen Mode idle countdown while About modal is open and resumes countdown after closing', async () => {

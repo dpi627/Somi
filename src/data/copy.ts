@@ -60,6 +60,13 @@ export interface ShortcutHint {
 
 export const ABOUT_COPY = {
   title: '關於 Somi',
+  homeScreenHeading: '從主畫面打開 Somi',
+  homeScreenSteps: [
+    '在 Safari 點「分享」。',
+    '選「加入主畫面」。',
+    '開啟「打開為網頁 App」（若有）。',
+    '點「加入」。',
+  ],
   intro:
     '在台灣的五座故事島上，和小動物一起休息或工作。左右滑動書頁換曲，點動物收集星星。拖曳下方的動物唱片到播放鍵也能開始聽。',
   acousticHeading: '聲音的設計',

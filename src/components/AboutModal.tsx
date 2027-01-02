@@ -7,6 +7,25 @@ interface AboutModalProps {
   placement: Extract<OverlayPlacement, 'sheet' | 'modal'>
 }
 
+function HomeScreenGuide() {
+  // iOS Safari exposes navigator.standalone in both the browser and the installed app.
+  const standalone = 'standalone' in navigator ? navigator.standalone : undefined
+  if (standalone === undefined && !/iPhone/.test(navigator.userAgent)) return null
+  if (standalone || window.matchMedia?.('(display-mode: standalone)').matches) return null
+
+  return (
+    <section className="somi-home-screen">
+      <img src="./icons/hypnos-apple-touch-180.png" width="54" height="54" alt="" />
+      <div>
+        <h3>{ABOUT_COPY.homeScreenHeading}</h3>
+        <ol>
+          {ABOUT_COPY.homeScreenSteps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
 export function AboutModal({ open, onClose, placement }: AboutModalProps) {
   return (
     <ResponsiveOverlay
@@ -19,6 +38,7 @@ export function AboutModal({ open, onClose, placement }: AboutModalProps) {
       triggerSelector="[data-about-trigger]"
     >
       <div className="somi-about-content">
+        <HomeScreenGuide />
         <section>
           <p>{ABOUT_COPY.intro}</p>
         </section>
