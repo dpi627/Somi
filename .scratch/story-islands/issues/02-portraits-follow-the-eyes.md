@@ -1,6 +1,6 @@
 # 02 角色圖跟著睜眼、閉眼
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 01
 
 ## What to build
@@ -10,8 +10,10 @@ Blocked by: 01
 
 ## Acceptance criteria
 
-- [ ] 切換專輯與計時結束時，所有角色圖與書上的眼睛一致。
-- [ ] 切換時沒有空白或跳動。
-- [ ] `npm run typecheck`、`npm test`、`npm run build`、`npm run check-size` 通過。
+- [x] 切換專輯與計時結束時，所有角色圖與書上的眼睛一致。
+- [x] 切換時沒有空白或跳動。
+- [x] `npm run typecheck`、`npm test`、`npm run build`、`npm run check-size` 通過。
 
 ## Comments
+
+- 2027-01-02：工作版畫坐姿加筆電，不畫站姿。站起來會超出圓框，頭也得縮小，切換時就會跳。兩張圖共用睡眠版的裁切框，所以頭的位置與大小一致。

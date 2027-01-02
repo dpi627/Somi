@@ -2,6 +2,7 @@
 // npm install --no-save --package-lock=false playwright sharp
 // npx playwright install chromium
 // node scripts/render-friends.mjs
+// To use a browser already on this machine instead, set CHROMIUM to its executable.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { build } from 'vite'
@@ -13,6 +14,8 @@ const names = [
   'cloud-forest', 'firefly-creek', 'moon-tide', 'bamboo-rain', 'starry-paddies',
   'bunny', 'cat', 'pup',
 ]
+const SIZE = 320
+const MARGIN = 10
 
 // Bundle the actual models in memory. No dev server or app state needed.
 const bundle = await build({
@@ -22,7 +25,7 @@ const bundle = await build({
     name: 'portrait-studio',
     resolveId: id => id.endsWith('portrait-studio.js') ? '\0studio' : null,
     load: id => id === '\0studio'
-      ? 'export * as THREE from "three"; export { makeFriend } from "/src/island/friends.ts"'
+      ? 'export * as THREE from "three"; export { makeFriend, poseAt } from "/src/island/friends.ts"'
       : null,
   }],
   build: {
@@ -30,12 +33,15 @@ const bundle = await build({
     lib: { entry: 'portrait-studio.js', formats: ['iife'], name: 'Studio' },
   },
 })
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] })
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || undefined,
+  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+})
 try {
   const page = await browser.newPage()
   await page.addScriptTag({ content: bundle[0].output[0].code })
   const portraits = await page.evaluate((names) => {
-    const { THREE: T, makeFriend } = window.Studio
+    const { THREE: T, makeFriend, poseAt } = window.Studio
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
     renderer.setSize(1024, 1024)
     renderer.shadowMap.enabled = true
@@ -58,24 +64,42 @@ try {
     light(-4, 6, 5, 2.35, 0xffefd9)
     light(4, 2, 3, 0.86, 0xfff1ee)
     light(2, 4, -6, 2.43, 0xffe4af)
-    return names.map(name => {
-      const { root } = makeFriend(name, false)
+    // At work it keeps its seat, so the two portraits share one frame and only the eyes and the laptop change.
+    const poses = { asleep: poseAt(0), awake: { ...poseAt(1), stand: 0 } }
+    return names.flatMap(name => {
+      const { root, tick } = makeFriend(name)
       root.traverse(node => { node.castShadow = node.receiveShadow = node.isMesh === true })
       scene.add(root)
-      renderer.render(scene, camera)
+      const shots = Object.entries(poses).map(([state, pose]) => {
+        tick(0, pose, false)
+        renderer.render(scene, camera)
+        return { file: `${name}-${state}.png`, data: renderer.domElement.toDataURL().split(',')[1] }
+      })
       scene.remove(root)
-      return renderer.domElement.toDataURL().split(',')[1]
+      return shots
     })
   }, names)
   await mkdir('public/friends', { recursive: true })
-  for (const [i, data] of portraits.entries()) {
-    const png = await sharp(Buffer.from(data, 'base64'))
-      .trim({ threshold: 1 })
-      .resize(300, 300, { fit: 'contain', background: 'transparent' })
-      .extend({ top: 10, right: 10, bottom: 10, left: 10, background: 'transparent' })
+  let frame
+  for (const { file, data } of portraits) {
+    const render = Buffer.from(data, 'base64')
+    // The sleeping friend sets the frame for both, which keeps its head in place when the eyes open.
+    if (file.endsWith('-asleep.png')) {
+      const { info } = await sharp(render).trim({ threshold: 1 }).toBuffer({ resolveWithObject: true })
+      const side = Math.round((Math.max(info.width, info.height) * SIZE) / (SIZE - 2 * MARGIN))
+      frame = {
+        left: Math.round(-info.trimOffsetLeft + (info.width - side) / 2),
+        top: Math.round(-info.trimOffsetTop + (info.height - side) / 2),
+        width: side,
+        height: side,
+      }
+    }
+    const png = await sharp(render)
+      .extract(frame)
+      .resize(SIZE, SIZE)
       .png({ palette: true, compressionLevel: 9, dither: 0.28 })
       .toBuffer()
-    await writeFile(`public/friends/${names[i]}.png`, png)
+    await writeFile(`public/friends/${file}`, png)
   }
 } finally {
   await browser.close()

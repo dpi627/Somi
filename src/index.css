@@ -214,7 +214,7 @@ button:active {
   gap: 4px;
   padding: 0 19px 4px 0;
 }
-.passport img {
+.passport .portrait {
   width: 58px;
   height: 58px;
   margin-left: -6px;
@@ -224,6 +224,29 @@ button:active {
   border-radius: 50%;
   object-fit: cover;
   box-shadow: 0 3px 4px #87590d26;
+}
+/* The waking picture fades in over the sleeping one, which then steps aside. */
+.portrait {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.portrait img {
+  display: block;
+  width: 100%;
+}
+.portrait img:last-child {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.portrait[data-awake='true'] img:first-child {
+  opacity: 0;
+  transition: opacity 0s 0.25s;
+}
+.portrait[data-awake='true'] img:last-child {
+  opacity: 1;
 }
 .somi-stage,
 .preview {
@@ -249,11 +272,11 @@ button:active {
   display: grid;
   place-items: center;
 }
-.preview img {
+.preview .portrait {
   width: min(54vw, 34vh);
   filter: drop-shadow(0 12px 9px #50380e29);
 }
-[data-world='loading'] .preview img {
+[data-world='loading'] .preview .portrait {
   animation: pulse 1.4s ease infinite alternate;
 }
 @keyframes pulse {
@@ -326,7 +349,7 @@ button:active {
   gap: 5px;
   align-content: end;
 }
-.bt-sleeve img {
+.bt-sleeve .portrait {
   width: 56px;
   height: 56px;
   border-radius: 50%;
@@ -337,37 +360,37 @@ button:active {
     0 5px 9px #6d593230;
   transition: scale 0.22s;
 }
-.bt-sleeve:nth-child(2) img {
+.bt-sleeve:nth-child(2) .portrait {
   background: #b4e6b3;
 }
-.bt-sleeve:nth-child(3) img {
+.bt-sleeve:nth-child(3) .portrait {
   background: #89d8fc;
 }
-.bt-sleeve:nth-child(4) img {
+.bt-sleeve:nth-child(4) .portrait {
   background: #cebcff;
 }
-.bt-sleeve:nth-child(5) img {
+.bt-sleeve:nth-child(5) .portrait {
   background: #ffbd88;
 }
-.bt-sleeve[data-active='true'] img {
+.bt-sleeve[data-active='true'] .portrait {
   scale: 1.09;
   box-shadow:
     0 0 0 3px #0b8b71,
     0 6px 10px #3075564d;
 }
-.bt-sleeve[data-dragging] img {
+.bt-sleeve[data-dragging] .portrait {
   opacity: 0.35;
 }
-.bt-sleeve span {
+.bt-sleeve > span:last-child {
   font-size: 14px;
   letter-spacing: 0.03em;
   white-space: nowrap;
   text-shadow: 0 1px 2px #fff4c7;
 }
-.bt-sleeve[data-active='true'] span {
+.bt-sleeve[data-active='true'] > span:last-child {
   color: #006458;
 }
-[data-world-mode='night'] .bt-sleeve span {
+[data-world-mode='night'] .bt-sleeve > span:last-child {
   color: #fff6d9;
   text-shadow: none;
 }
@@ -429,7 +452,7 @@ button:active {
   border-radius: 50%;
   box-shadow: 0 3px 5px #583f312c;
 }
-.disc img {
+.disc .portrait {
   width: 66%;
   height: 66%;
   background: #ffdd82;
@@ -678,7 +701,7 @@ button:active {
     --rack: 88px;
     --dock: 80px;
   }
-  .bt-sleeve img {
+  .bt-sleeve .portrait {
     width: 46px;
     height: 46px;
   }
@@ -720,7 +743,7 @@ button:active {
     font-size: 18px;
     padding-right: 12px;
   }
-  .passport img {
+  .passport .portrait {
     width: 48px;
     height: 48px;
   }
@@ -734,11 +757,11 @@ button:active {
     width: min(19.3vw, 81px);
     gap: 6px;
   }
-  .bt-sleeve img {
+  .bt-sleeve .portrait {
     width: clamp(44px, 13vw, 55px);
     height: auto;
   }
-  .bt-sleeve span {
+  .bt-sleeve > span:last-child {
     font-size: clamp(12px, 3.4vw, 15px);
     letter-spacing: 0;
   }
@@ -893,10 +916,10 @@ button:active {
   .bt-sleeve {
     width: 50px;
   }
-  .bt-sleeve span {
+  .bt-sleeve > span:last-child {
     display: none;
   }
-  .bt-sleeve img {
+  .bt-sleeve .portrait {
     width: 44px;
     height: 44px;
   }
@@ -931,7 +954,7 @@ button:active {
   .passport {
     height: 44px;
   }
-  .passport img {
+  .passport .portrait {
     width: 44px;
     height: 44px;
   }
@@ -1006,7 +1029,7 @@ button:active {
     padding: 0;
     font-size: 0;
   }
-  .passport img {
+  .passport .portrait {
     margin: 0;
   }
   .passport .icon-star {
@@ -1049,7 +1072,7 @@ button:active {
   .albums {
     top: 49px;
   }
-  .bt-sleeve img {
+  .bt-sleeve .portrait {
     width: 44px;
   }
   .bt-sleeve {
@@ -1060,7 +1083,7 @@ button:active {
   }
 }
 @media (max-height: 480px) and (max-width: 549px) {
-  .bt-sleeve span {
+  .bt-sleeve > span:last-child {
     display: none;
   }
   .somi-app {

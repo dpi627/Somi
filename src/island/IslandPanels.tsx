@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import { ResponsiveOverlay } from '../components/ResponsiveOverlay'
 import { TRACKS, trackFor } from '../data/tracks'
 import type { ActivePanel, TrackId } from '../types/somi'
 import { FRIENDS, GENDERS, LIGHTS, SEASONS, type IslandPrefs } from './preferences'
 import { Icon } from './Icon'
+import { Portrait } from './Portrait'
 
 const stories: Record<TrackId, [string, string]> = {
   'cloud-forest': ['小熊把最後一片雲拉到肩上，整座山跟著打了個呵欠。', '小熊在寫一段程式，好讓每朵雲都找到回家的路。'],
@@ -37,13 +39,13 @@ function Choices<T extends string>({
   title,
   value,
   select,
-  portraits = false,
+  portrait,
 }: {
   options: Record<T, string>
   title: string
   value: T
   select: (id: T) => void
-  portraits?: boolean
+  portrait?: (id: T) => ReactNode
 }) {
   return (
     <fieldset>
@@ -57,7 +59,7 @@ function Choices<T extends string>({
             aria-pressed={value === id}
             onClick={() => select(id)}
           >
-            {portraits && <img src={'./friends/' + id + '.png'} alt="" />}
+            {portrait?.(id)}
             {options[id]}
           </button>
         ))}
@@ -70,12 +72,14 @@ export function IslandPanels({
   panel,
   mobile,
   prefs,
+  awake,
   update,
   close,
 }: {
   panel: ActivePanel
   mobile: boolean
   prefs: IslandPrefs
+  awake: boolean
   update: (patch: Partial<IslandPrefs>) => void
   close: (panel: 'profile' | 'island') => void
 }) {
@@ -91,7 +95,7 @@ export function IslandPanels({
         onClose={() => close('profile')}
       >
         <Choices
-          portraits
+          portrait={(id) => <Portrait id={id} awake={awake} />}
           options={FRIENDS}
           title="角色"
           value={prefs.friend}
@@ -104,8 +108,9 @@ export function IslandPanels({
         <div className="collection">
           {TRACKS.map((track) => (
             <span key={track.id} data-earned={prefs.stamps.includes(track.id)} title={track.animal}>
-              <img
-                src={'./friends/' + track.id + '.png'}
+              <Portrait
+                id={track.id}
+                awake={awake}
                 alt={track.animal + (prefs.stamps.includes(track.id) ? ' 已收集' : ' 尚未收集')}
               />
               <Icon name="star" />

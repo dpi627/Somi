@@ -105,7 +105,7 @@
   color: #fffbed;
   box-shadow: inset 0 -3px 1px #115e54;
 }
-.somi-option img {
+.somi-option .portrait {
   display: block;
   width: 74px;
   max-width: 95%;
@@ -116,9 +116,14 @@
   justify-content: space-around;
   gap: 10px;
 }
-.collection span {
+.collection > span {
+  flex: 1;
+  min-width: 0;
   display: grid;
   justify-items: center;
+}
+.collection .portrait {
+  width: min(100%, 74px);
 }
 .collection [data-earned='false'] {
   opacity: 0.52;

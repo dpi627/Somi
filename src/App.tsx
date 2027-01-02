@@ -21,6 +21,7 @@ import { useZenMode } from './hooks/useZenMode'
 import { useIsland } from './island/preferences'
 import { Story, IslandPanels } from './island/IslandPanels'
 import { Icon } from './island/Icon'
+import { Portrait } from './island/Portrait'
 import { Sky } from './island/Sky'
 import { createWebAdapter, type PlatformAdapter } from './platform/platformAdapter'
 import type { CoverPhase, DeskWorld, DeskWorldFactory, RecordDragState } from './scene3d/contract'
@@ -534,7 +535,7 @@ export function SomiApp({
       />
       {worldAvailability !== 'ready' && (
         <div className="preview" aria-hidden="true">
-          <img src={'./friends/' + spread.sceneId + '.png'} alt="" />
+          <Portrait id={spread.sceneId} awake={worldState.awake} />
         </div>
       )}
       <div className="somi-room" inert={modalOpen || coverPresent}>
@@ -564,7 +565,7 @@ export function SomiApp({
               aria-expanded={activePanel === 'profile'}
               onClick={() => togglePanel('profile')}
             >
-              <img src={'./friends/' + prefs.friend + '.png'} alt="" />
+              <Portrait id={prefs.friend} awake={worldState.awake} />
               <Icon name="star" />
               {prefs.stamps.length}
             </button>
@@ -645,7 +646,7 @@ export function SomiApp({
               onClick={() => readStory(trackId)}
             >
               <span className="disc">
-                <img src={'./friends/' + trackId + '.png'} alt="" />
+                <Portrait id={trackId} awake={worldState.awake} />
               </span>
               <span className="titles">
                 <strong>{activeTrack.title}</strong>
@@ -684,6 +685,7 @@ export function SomiApp({
         <footer className="somi-footer" data-dim={isDimmed ? 'true' : undefined} style={dimStyle}>
           <RecordCrate
             mode={mode}
+            awake={worldState.awake}
             activeTrackId={trackId}
             targetRef={platterRef}
             onSelect={handleSelectTrack}
@@ -695,14 +697,18 @@ export function SomiApp({
       </div>
 
       {recordDrag && (
-        <img
-          className="lifted"
-          style={{ left: recordDrag.clientX, top: recordDrag.clientY }}
-          src={'./friends/' + recordDrag.trackId + '.png'}
-          alt=""
-        />
+        <div className="lifted" style={{ left: recordDrag.clientX, top: recordDrag.clientY }}>
+          <Portrait id={recordDrag.trackId} awake={worldState.awake} />
+        </div>
       )}
-      <IslandPanels panel={activePanel} mobile={isMobile} prefs={prefs} update={update} close={closePanel} />
+      <IslandPanels
+        panel={activePanel}
+        mobile={isMobile}
+        prefs={prefs}
+        awake={worldState.awake}
+        update={update}
+        close={closePanel}
+      />
       <TimerPanel
         work={work}
         open={activePanel === 'timer'}

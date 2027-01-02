@@ -102,6 +102,24 @@ describe('SomiApp albums', () => {
   })
 })
 
+describe('SomiApp portraits', () => {
+  it('opens and shuts the eyes of every portrait with those of the friends in the book', async () => {
+    const { user, world } = openIsland()
+    const eyes = () => [...document.querySelectorAll('.portrait')].map((portrait) => portrait.getAttribute('data-awake'))
+    expect(eyes()).toEqual(Array(7).fill('false'))
+    expect(world.state.awake).toBe(false)
+    await user.click(button('工作'))
+    await user.click(button(/^我的旅伴/))
+    expect(eyes()).toEqual(Array(15).fill('true'))
+    expect(world.state.awake).toBe(true)
+    await user.keyboard('{Escape}')
+    await user.click(getPlatter())
+    advance(30 * 60_000)
+    expect(world.state).toMatchObject({ status: 'completed', awake: false })
+    expect(new Set(eyes())).toEqual(new Set(['false']))
+  })
+})
+
 describe('SomiApp storybook', () => {
   it('keeps a story opened from the player while its page is still turning', async () => {
     const { user, world } = openIsland()

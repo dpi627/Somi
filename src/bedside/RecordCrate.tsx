@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { tracksFor, trackLabel } from '../data/tracks'
 import { TAP_SLOP_PX } from '../hooks/useSwipeGesture'
+import { Portrait } from '../island/Portrait'
 import type { RecordDragState } from '../scene3d/contract'
 import type { TrackId, TrackMode } from '../types/somi'
 
 interface RecordCrateProps {
   mode: TrackMode
+  awake: boolean
   activeTrackId: TrackId
   /** The platter: dropping a record over it plays the record. */
   targetRef: RefObject<HTMLElement | null>
@@ -43,6 +45,7 @@ export function isOverTarget(target: Element | null, x: number, y: number): bool
 /** Select a portrait to change tracks or drag it to the play button to start. */
 export function RecordCrate({
   mode,
+  awake,
   activeTrackId,
   targetRef,
   onSelect,
@@ -145,7 +148,7 @@ export function RecordCrate({
                 onSelect(track.id)
               }}
             >
-              <img src={`./friends/${track.id}.png`} draggable={false} alt="" />
+              <Portrait id={track.id} awake={awake} />
               <span>{track.title}</span>
             </button>
           )
