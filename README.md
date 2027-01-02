@@ -92,4 +92,17 @@ npm run check-size
 
 [體積檢查](scripts/check-bundle-size.mjs)依 Vite manifest 分開計算 gzip 大小。首頁 HTML、入口與靜態相依的 JS、CSS 合計上限為 **300 KB**。延遲載入的 3D 桌面扣除首頁已載入的檔案後，上限為 **210 KB**。`dist/assets/` 中任何未計入這兩組的 JS 或 CSS 都會讓檢查失敗。
 
-應用程式圖示以台灣黑熊和音符為主角。修改[圖示原稿](scripts/somi-icon.mjs)後執行 `npm run icons`，並一併提交 `public/icons/` 內的 SVG favicon、180 px Apple 觸控圖示、192 與 512 px 圖示及 512 px maskable 圖示。CI 不會重新產生圖示。
+## 睡神圖示
+
+![Somi 睡神](public/icons/hypnos-64.png)
+
+| 使用位置 | 檔案與尺寸 |
+| --- | --- |
+| Windows | [多尺寸 ICO](public/icons/hypnos.ico) 和[透明 PNG](public/icons/) 各含 16、20、24、32、40、48、64、96、128、256 px |
+| 瀏覽器分頁 | 透明 PNG，16、32、48 px |
+| 頁首「關於 Somi」按鈕 | 透明 PNG，依螢幕密度使用 64、128、256 px |
+| Apple 主畫面 | 180 px，不透明底 |
+| PWA、系統媒體封面 | 192、512 px，薄荷綠底 |
+| PWA 自適應裁切 | 512 px，翅膀保留在中央安全區 |
+
+[睡神原稿](scripts/hypnos.png)與[版面設定](scripts/somi-icon.mjs)用於產生四張不透明圖示。執行 `npm run icons` 後，連同 `public/icons/` 產物一起提交。透明 PNG 和 ICO 是原始 Windows 匯出檔，需成套更新。CI 不會重新產生圖示。

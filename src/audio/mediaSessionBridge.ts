@@ -33,8 +33,8 @@ type KeepAliveAudioElement = HTMLAudioElement & {
 type SupportedMediaAction = 'play' | 'pause' | 'previoustrack' | 'nexttrack'
 
 const ARTWORK: MediaImage[] = [
-  { src: './icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-  { src: './icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+  { src: './icons/hypnos-192.png', sizes: '192x192', type: 'image/png' },
+  { src: './icons/hypnos-512.png', sizes: '512x512', type: 'image/png' },
 ]
 const MEDIA_ACTIONS: readonly SupportedMediaAction[] = [
   'play',

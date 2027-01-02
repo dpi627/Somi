@@ -8,7 +8,7 @@ Somi 是台灣風景立體故事書與睡眠、工作音樂播放器。React、V
 
 - 用 Node 24 跑 `npm ci`，再用 `npm run dev` 啟動開發站。單檔測試用 `npx vitest run src/scene3d/worldState.test.ts`，可加 `-t "<名稱片段>"`。
 - 每張工單依 CI 順序跑 `npm run typecheck` → `npm test` → `npm run build` → `npm run check-size`。只有 push 到 main 或手動觸發才部署。
-- 圖示只改 `scripts/somi-icon.mjs`，再跑 `npm run icons` 並提交 `public/icons/` 的 SVG 與 PNG。CI 不會產生圖示。
+- 睡神圖示的尺寸與來源見 README。修改 scripts/hypnos.png 或 scripts/somi-icon.mjs 後跑 `npm run icons`，提交 public/icons/ 產物。Windows 透明 PNG 與 ICO 需另行成套更新。
 
 `scripts/check-bundle-size.mjs` 讀取這次建置的 `dist/.vite/manifest.json`，逐檔以 gzip 等級 9 壓縮後加總（1 KB = 1024 bytes）。
 
