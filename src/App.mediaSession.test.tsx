@@ -143,8 +143,8 @@ describe('SomiApp Media Session & keep-alive integration', () => {
       artist: '台灣黑熊 · Cloud Forest',
       album: 'Somi 夜間助眠陪伴',
       artwork: [
-        { src: './icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-        { src: './icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: './icons/hypnos-192.png', sizes: '192x192', type: 'image/png' },
+        { src: './icons/hypnos-512.png', sizes: '512x512', type: 'image/png' },
       ],
     })
     expect(audioInstances).toHaveLength(0)

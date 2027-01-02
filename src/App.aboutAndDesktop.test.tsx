@@ -21,7 +21,11 @@ describe('SomiApp About / General Wellness modal & Phase 2 frameless header', ()
     expect(infoButton).toHaveAttribute('aria-expanded', 'false')
     expect(infoButton).toHaveAttribute('aria-haspopup', 'dialog')
 
-    // Opening TimerPanel first, then clicking i switches mutually exclusively to About modal
+    const mark = infoButton.querySelector('img')
+    expect(mark).toHaveAttribute('src', './icons/hypnos-64.png')
+    expect(mark).toHaveAttribute('alt', '')
+
+    // Opening About from the wordmark replaces the timer panel.
     await user.click(screen.getByRole('button', { name: /睡眠計時器/i }))
     expect(rootShell).toHaveAttribute('data-active-panel', 'timer')
     expect(screen.getByRole('dialog', { name: '睡眠計時器' })).toBeInTheDocument()

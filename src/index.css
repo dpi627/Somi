@@ -115,24 +115,27 @@ button:active {
   justify-content: space-between;
 }
 .bt-owl {
+  display: flex;
+  align-items: center;
+  gap: 0.1em;
   font: bold clamp(39px, 4vw, 59px)/1 'Fredoka Variable';
   letter-spacing: -0.03em;
   color: #855135;
-  position: relative;
-  rotate: -6deg;
   filter: drop-shadow(0 4px 0 #d4935080) drop-shadow(0 4px 5px #67543625);
 }
 .bt-owl span {
+  rotate: -6deg;
   -webkit-text-stroke: 0.17em #fff9de;
   paint-order: stroke fill;
 }
-.bt-owl svg {
-  width: 0.7em;
-  height: 0.48em;
-  position: absolute;
-  right: 8%;
-  top: -0.16em;
-  rotate: 14deg;
+.bt-owl img {
+  width: clamp(44px, 1.1em, 64px);
+  height: auto;
+}
+@media (max-width: 374px) {
+  .bt-owl span {
+    display: none;
+  }
 }
 .albums,
 .settings,

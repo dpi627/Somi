@@ -10,4 +10,4 @@
 
 ## 圖像來源
 
-[動物肖像](../public/friends/)由 [render-friends.mjs](../scripts/render-friends.mjs) 繪製 [Three.js 原創角色](../src/island/friends.ts)。[應用程式圖示](../public/icons/)來自 [somi-icon.mjs](../scripts/somi-icon.mjs)。所有貼圖和字型均從本機載入。
+[動物肖像](../public/friends/)由 [render-friends.mjs](../scripts/render-friends.mjs) 繪製 [Three.js 原創角色](../src/island/friends.ts)。[睡神圖示](../public/icons/)包含 Windows 原始匯出檔與[主畫面圖示](../README.md#睡神圖示)。所有貼圖和字型均從本機載入。

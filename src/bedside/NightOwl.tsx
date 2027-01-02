@@ -1,11 +1,10 @@
 interface NightOwlProps {
   open: boolean
-  /** The lamp is switched off in Zen Mode, and the owl dozes. */
   dim: boolean
   onToggle: () => void
 }
 
-/** The sprouting wordmark opens the about dialog. */
+/** The Hypnos wordmark opens the about dialog. */
 export function NightOwl({ open, dim, onToggle }: NightOwlProps) {
   return (
     <button
@@ -21,15 +20,15 @@ export function NightOwl({ open, dim, onToggle }: NightOwlProps) {
       className="somi-hotspot bt-owl"
       data-dim={dim ? 'true' : undefined}
     >
+      <img
+        src="./icons/hypnos-64.png"
+        srcSet="./icons/hypnos-128.png 2x, ./icons/hypnos-256.png 3x"
+        width="64"
+        height="64"
+        alt=""
+        draggable={false}
+      />
       <span>Somi</span>
-      <svg viewBox="0 0 35 24" aria-hidden="true">
-        <path
-          d="M15 21Q-3 22 3 3Q21 4 15 21M17 20Q15 0 33 4Q33 21 17 20"
-          fill="#69ba55"
-          stroke="#fffbe0"
-          strokeWidth="3"
-        />
-      </svg>
     </button>
   )
 }
