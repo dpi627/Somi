@@ -1,6 +1,6 @@
 # 04 闔上的書讓人想打開
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 01, 03
 
 ## What to build
@@ -12,8 +12,10 @@ Blocked by: 01, 03
 
 ## Acceptance criteria
 
-- [ ] 抖動時間軸有單元測試。
-- [ ] reduced motion 時不抖、不灑金粉。
-- [ ] `npm run typecheck`、`npm test`、`npm run build`、`npm run check-size` 通過。
+- [x] 抖動時間軸有單元測試。
+- [x] reduced motion 時不抖、不灑金粉。
+- [x] `npm run typecheck`、`npm test`、`npm run build`、`npm run check-size` 通過。
 
 ## Comments
+
+- 2027-01-02：`stirAt(ms)` 是一次抖動的完整時間軸（搖晃、跳動、發光、睜眼），金粉每一粒的位置也只由抖動開始後的時間決定，所以都能單獨測試。光從書頁三邊透出，扣帶會擋住中間那段。React 只負責何時抖（`nextStirDelay`），抖多久、落多久由場景自己走完。闔書後 3 秒抖第一次，之後每次間隔 5–9 秒。

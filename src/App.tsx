@@ -68,7 +68,7 @@ function isPageHidden(): boolean {
 const DEBUG_HOTSPOTS =
   import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('hotspots')
 
-const CLOSED_COVER: CoverState = { opening: false, stir: null, pressed: false }
+const CLOSED_COVER: CoverState = { opening: false, stirring: false, pressed: false }
 
 export function SomiApp({
   soundEngine,
@@ -480,7 +480,7 @@ export function SomiApp({
     pageHidden,
     cover: {
       phase: coverPhase,
-      stir: coverPresent ? coverState.stir : null,
+      stirring: coverPresent && coverState.stirring,
       pressed: coverPresent && coverState.pressed,
     },
     claspLifted,

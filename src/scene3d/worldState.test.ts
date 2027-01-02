@@ -7,7 +7,7 @@ const inputs = (over: Partial<WorldInputs> = {}): WorldInputs => ({
   status: 'idle',
   reducedMotion: false,
   pageHidden: false,
-  cover: { phase: 'gone', stir: null, pressed: false },
+  cover: { phase: 'gone', stirring: false, pressed: false },
   claspLifted: false,
   book: { sceneId: 'cloud-forest', phase: 'standing', turn: 1 },
   reveal: null,

@@ -5,7 +5,8 @@ import { group, toys } from './toys'
 /** From the back cover round the fore edge, then on over the front cover to the button. */
 const REACH = 1.16
 const TONGUE = 0.51
-const WIDTH = 0.86
+export const CLASP_WIDTH = 0.86
+const WIDTH = CLASP_WIDTH
 const THICK = 0.11
 /** Where the strap leaves the back cover. Lying flat, part of it slides in under the cover. */
 const EDGE = 5.13

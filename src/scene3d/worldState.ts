@@ -1,14 +1,14 @@
 import { coilBurnFraction } from '../bedside/MosquitoCoil'
 import { tonearmAngle } from '../bedside/Turntable'
 import type { ActivePanel, AppStatus, NoiseType, TimerMinutes, TrackId } from '../types/somi'
-import type { BookPhase, CoverPhase, CoverStir, RecordDragState, RevealState, TurnDirection, WorldState } from './contract'
+import type { BookPhase, CoverPhase, RecordDragState, RevealState, TurnDirection, WorldState } from './contract'
 
 export interface WorldInputs {
   island: WorldState['island']
   status: AppStatus
   reducedMotion: boolean
   pageHidden: boolean
-  cover: { phase: CoverPhase; stir: CoverStir; pressed: boolean }
+  cover: { phase: CoverPhase; stirring: boolean; pressed: boolean }
   claspLifted: boolean
   book: { sceneId: TrackId; phase: BookPhase; turn: TurnDirection }
   reveal: RevealState | null

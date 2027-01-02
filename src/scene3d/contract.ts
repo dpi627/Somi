@@ -19,7 +19,6 @@ export interface ScreenRect {
 export type HotspotRects = ReadonlyMap<HotspotId, ScreenRect>
 
 export type CoverPhase = 'closed' | 'opening' | 'gone'
-export type CoverStir = 'peek' | 'firefly' | null
 /** `closed` while the cover is shut, `folding` while a page turns to the next record, `standing` otherwise. */
 export type BookPhase = 'closed' | 'folding' | 'standing'
 /** Which way the last page turn went: forward (+1, next record) or back (-1). */
@@ -48,8 +47,11 @@ export interface WorldState {
   readonly reducedMotion: boolean
   /** `still` while the page is hidden: the render loop stops (the music does not). */
   readonly motion: 'live' | 'still'
-  /** `pressed`: a finger is down on the shut book; it glows and lifts a crack, about to open. */
-  readonly cover: { readonly phase: CoverPhase; readonly stir: CoverStir; readonly pressed: boolean }
+  /**
+   * `stirring`: left alone, the shut book has just begun to shake, with light and gold dust escaping from its pages.
+   * `pressed`: a finger is down on it. It glows and lifts a crack, about to open.
+   */
+  readonly cover: { readonly phase: CoverPhase; readonly stirring: boolean; readonly pressed: boolean }
   /** The flat strap beside the open book raises its end while the reader is over its button. */
   readonly clasp: { readonly lifted: boolean }
   readonly book: {

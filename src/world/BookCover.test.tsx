@@ -23,11 +23,10 @@ function renderCover(reducedMotion = false) {
 const coverLayer = () => document.querySelector('.somi-cover') as HTMLElement
 const coverButton = () => screen.getByRole('button', { name: '翻開 Somi 故事書' })
 
-/** Steps the clock until the book stirs; returns the stir kind, or null if it stayed still the whole time. */
-function advanceUntilStir(limitMs: number): string | null {
+/** Steps the clock until the book stirs; returns how long that took, or null if it stayed still the whole time. */
+function advanceUntilStir(limitMs: number): number | null {
   for (let elapsed = 0; elapsed <= limitMs; elapsed += STEP_MS) {
-    const stir = coverLayer().getAttribute('data-stir')
-    if (stir) return stir
+    if (coverLayer().hasAttribute('data-stirring')) return elapsed
     act(() => {
       vi.advanceTimersByTime(STEP_MS)
     })
@@ -36,19 +35,20 @@ function advanceUntilStir(limitMs: number): string | null {
 }
 
 describe('BookCover', () => {
-  it('stirs now and then while left alone, and every third stir lets a firefly out', () => {
+  it('stirs three seconds after it is shut, then every five to nine seconds while left alone', () => {
     renderCover()
-    expect(coverLayer()).not.toHaveAttribute('data-stir')
+    expect(coverLayer()).not.toHaveAttribute('data-stirring')
+    expect(advanceUntilStir(STIR_DELAY_MAX_MS)).toBe(3000)
 
-    const kinds: (string | null)[] = []
-    for (let i = 0; i < 3; i += 1) {
-      kinds.push(advanceUntilStir(STIR_DELAY_MAX_MS + STEP_MS))
+    for (let i = 0; i < 6; i += 1) {
       act(() => {
         vi.advanceTimersByTime(STIR_MS)
       })
-      expect(coverLayer()).not.toHaveAttribute('data-stir')
+      expect(coverLayer()).not.toHaveAttribute('data-stirring')
+      const between = STIR_MS + advanceUntilStir(STIR_DELAY_MAX_MS + STEP_MS)!
+      expect(between).toBeGreaterThanOrEqual(5000)
+      expect(between).toBeLessThanOrEqual(9000 + STEP_MS)
     }
-    expect(kinds).toEqual(['peek', 'peek', 'firefly'])
   })
 
   it('holds still while the reader is moving, and stirs again once they rest', () => {
@@ -59,10 +59,11 @@ describe('BookCover', () => {
       act(() => {
         vi.advanceTimersByTime(1000)
       })
-      expect(coverLayer()).not.toHaveAttribute('data-stir')
+      expect(coverLayer()).not.toHaveAttribute('data-stirring')
     }
 
-    expect(advanceUntilStir(STIR_IDLE_MS + 2 * STIR_DELAY_MAX_MS)).toBe('peek')
+    // It waits out the quiet time from the last movement, and no longer.
+    expect(advanceUntilStir(STIR_IDLE_MS)).toBe(STIR_IDLE_MS - 1000)
   })
 
   it('opens in order: paper sound in the tap, the reveal as the camera dives, then the layer is gone', async () => {
@@ -76,7 +77,7 @@ describe('BookCover', () => {
     expect(onReveal).not.toHaveBeenCalled()
     expect(coverLayer()).toHaveAttribute('data-state', 'opening')
     // a stir in progress gives way to the opening
-    expect(coverLayer()).not.toHaveAttribute('data-stir')
+    expect(coverLayer()).not.toHaveAttribute('data-stirring')
 
     act(() => {
       vi.advanceTimersByTime(COVER_REVEAL_MS)
@@ -103,7 +104,7 @@ describe('BookCover', () => {
 
     fireEvent.pointerDown(button, down)
     expect(coverLayer()).toHaveAttribute('data-pressed', 'true')
-    expect(onStateChange).toHaveBeenLastCalledWith({ opening: false, stir: null, pressed: true })
+    expect(onStateChange).toHaveBeenLastCalledWith({ opening: false, stirring: false, pressed: true })
 
     fireEvent.pointerLeave(button, down)
     expect(coverLayer()).not.toHaveAttribute('data-pressed')
@@ -116,7 +117,7 @@ describe('BookCover', () => {
     fireEvent.click(button, { detail: 1 })
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(coverLayer()).toHaveAttribute('data-state', 'opening')
-    expect(onStateChange).toHaveBeenLastCalledWith({ opening: true, stir: null, pressed: false })
+    expect(onStateChange).toHaveBeenLastCalledWith({ opening: true, stirring: false, pressed: false })
   })
 
   it('does not press again when the pointer comes back with the button already up', () => {

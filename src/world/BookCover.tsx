@@ -1,27 +1,25 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { COVER_COPY } from '../data/copy'
-import type { CoverStir } from '../scene3d/contract'
 import { COVER_OPEN_MS, COVER_REVEAL_MS, STIR_DELAY_MAX_MS, STIR_DELAY_MIN_MS, STIR_IDLE_MS, STIR_MS } from '../scene3d/timings'
 
 export { COVER_OPEN_MS, COVER_REVEAL_MS, STIR_DELAY_MAX_MS, STIR_DELAY_MIN_MS, STIR_IDLE_MS, STIR_MS } from '../scene3d/timings'
 
-type StirKind = Exclude<CoverStir, null>
-
 /**
- * How long the closed book rests before it stirs again: the rhythm that makes the cover feel inhabited.
+ * How long the shut book rests before it stirs again: the rhythm that makes it feel inhabited, and the place to tune it.
  * `stirCount` is how many stirs have already happened; `random` is injectable for tests.
  * Must return a value in [STIR_DELAY_MIN_MS, STIR_DELAY_MAX_MS].
+ *
+ * Whoever has just shut the book sees it wake soon after. From then on the rests vary, so it never ticks like a clock.
  */
 export function nextStirDelay(stirCount: number, random: () => number = Math.random): number {
-  // TODO(you): shape the rhythm. Placeholder: uniform over the whole range, ignoring stirCount.
-  void stirCount
+  if (stirCount === 0) return 3000
   return STIR_DELAY_MIN_MS + random() * (STIR_DELAY_MAX_MS - STIR_DELAY_MIN_MS)
 }
 
 /** What the 3D book draws of the cover: opening, stirring on its own, or held down and about to open. */
 export interface CoverState {
   opening: boolean
-  stir: CoverStir
+  stirring: boolean
   pressed: boolean
 }
 
@@ -40,15 +38,14 @@ interface BookCoverProps {
 }
 
 /**
- * The way in: the closed book lying on the night desk, Somi asleep on its cover. Left alone, something inside nudges
- * the cover open a crack and warm light spills out. Pressing it lifts the cover and the light swells, about to open;
- * sliding off lets it fall shut again, and only letting go on the book turns the cover over on its spine and raises
- * the night pop-up. The book itself is drawn by the desk world; this is its state machine and the transparent button
- * laid over it.
+ * The way back in: the shut book, its clasp fastened and a bear asleep on the cover. Left alone it shakes now and then,
+ * light and gold dust escape from its pages and the bear looks up. Pressing it makes the light swell, about to open;
+ * sliding off lets it settle again, and only letting go on the book undoes the clasp and opens the cover. The book
+ * itself is drawn by the desk world; this is its state machine and the transparent button laid over it.
  */
 export function BookCover({ reducedMotion, focusOnMount = false, onOpen, onReveal, onGone, onStateChange }: BookCoverProps) {
   const [opening, setOpening] = useState(false)
-  const [stir, setStir] = useState<StirKind | null>(null)
+  const [stirring, setStirring] = useState(false)
   const [pressed, setPressed] = useState(false)
   /** The press began on the book: sliding back onto it with the button still down presses it again. */
   const pressOriginRef = useRef(false)
@@ -63,8 +60,8 @@ export function BookCover({ reducedMotion, focusOnMount = false, onOpen, onRevea
   stateRef.current = onStateChange
 
   useEffect(() => {
-    stateRef.current?.({ opening, stir, pressed: pressed && !opening })
-  }, [opening, stir, pressed])
+    stateRef.current?.({ opening, stirring, pressed: pressed && !opening })
+  }, [opening, stirring, pressed])
 
   // The hotspot stays hidden until the world has placed it over the book (a frame or two): keep trying until it holds
   useEffect(() => {
@@ -91,7 +88,7 @@ export function BookCover({ reducedMotion, focusOnMount = false, onOpen, onRevea
     }
   }, [opening, reducedMotion])
 
-  // Life inside the closed book: an irregular nudge, only while nobody is reaching for it
+  // Life inside the shut book: an irregular shake, only while nobody is reaching for it
   useEffect(() => {
     if (opening || reducedMotion) return
     let timer = 0
@@ -100,13 +97,14 @@ export function BookCover({ reducedMotion, focusOnMount = false, onOpen, onRevea
       timer = window.setTimeout(stirIfQuiet, nextStirDelay(stirCount))
     }
     const stirIfQuiet = () => {
-      if (Date.now() - lastActivityRef.current < STIR_IDLE_MS) {
-        rest()
+      const wait = lastActivityRef.current + STIR_IDLE_MS - Date.now()
+      if (wait > 0) {
+        timer = window.setTimeout(stirIfQuiet, wait)
         return
       }
-      setStir(stirCount % 3 === 2 ? 'firefly' : 'peek')
+      setStirring(true)
       timer = window.setTimeout(() => {
-        setStir(null)
+        setStirring(false)
         stirCount += 1
         rest()
       }, STIR_MS)
@@ -114,7 +112,7 @@ export function BookCover({ reducedMotion, focusOnMount = false, onOpen, onRevea
     rest()
     return () => {
       window.clearTimeout(timer)
-      setStir(null)
+      setStirring(false)
     }
   }, [opening, reducedMotion])
 
@@ -154,7 +152,7 @@ export function BookCover({ reducedMotion, focusOnMount = false, onOpen, onRevea
     <div
       className="somi-cover"
       data-state={opening ? 'opening' : 'closed'}
-      data-stir={stir ?? undefined}
+      data-stirring={stirring ? 'true' : undefined}
       data-pressed={pressed && !opening ? 'true' : undefined}
       onPointerMove={markActivity}
       onPointerDown={markActivity}

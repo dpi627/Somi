@@ -12,13 +12,15 @@ export const COVER_REVEAL_MS = 800
 /** The opening is over and the cover hotspot is removed. */
 export const COVER_OPEN_MS = 1600
 
-/** How long one stir lasts: the lid lifts and settles, or a firefly slips out and drifts away. */
-export const STIR_MS = 2400
+/** The shut book shakes for this long, light and gold dust escaping from its pages. */
+export const SHAKE_MS = 1500
+/** The whole stir: the shake, then the friend on the cover looks about a little longer and dozes off again. */
+export const STIR_MS = SHAKE_MS + 1300
 /** The book only stirs after this long without a pointer or key from the reader. */
 export const STIR_IDLE_MS = 3000
-/** `nextStirDelay` stays inside this range, so the first stir is never far away. */
-export const STIR_DELAY_MIN_MS = 2000
-export const STIR_DELAY_MAX_MS = 12000
+/** `nextStirDelay` stays inside this range. With the stir itself that makes one every 5 to 9 seconds. */
+export const STIR_DELAY_MIN_MS = 2200
+export const STIR_DELAY_MAX_MS = 6200
 
 /** Changing to the work album: eyes open, up on its feet, laptop out. */
 export const WAKE_MS = 1000

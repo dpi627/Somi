@@ -1,4 +1,4 @@
-import { Euler, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
+import { Color, Euler, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { clasp } from './clasp'
 import { mix, smooth, stretch } from './easing'
@@ -25,6 +25,12 @@ export const HOVER = new Vector3(0, 1, 0)
 
 /** Where a point of the open book lies in the world. */
 export const onOpenBook = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(LYING)
+/** And where a point of the shut book is, before it hovers or shakes. */
+export const onShutBook = (x: number, y: number, z: number) =>
+  new Vector3(x, y, z).sub(MIDDLE).applyQuaternion(STANDING).add(HOVER)
+/** The outline of the pressed pages, in the plane between the covers. */
+export const PAGE_EDGE = { left: 0.3, right: 5.02, bottom: 2.86, y: SEAM }
+const TOWARDS_READER = new Vector3(0, 0, 1)
 
 /** Bend a leaf up from the valley of the binding and down at the fore edge. */
 function leaf(
@@ -84,7 +90,11 @@ export function storybook() {
   const root = new Group()
   const board = new MeshStandardMaterial({ color: '#117670' })
   const lining = new MeshStandardMaterial({ color: '#68ccad' })
-  const paper = ['#fff3c7', '#ffdb98', '#fff6d7'].map((color) => new MeshStandardMaterial({ color }))
+  const paper = ['#fff3c7', '#ffdb98', '#fff6d7'].map(
+    (color) => new MeshStandardMaterial({ color, emissive: '#ffa726', emissiveIntensity: 0 }),
+  )
+  const unlit = paper.map((sheet) => sheet.color.clone())
+  const lit = new Color('#ffd155')
   const halves = [-1, 1].map((side) => {
     const half = group(root, 0, SEAM, 0)
     const cover = group(half, 0, -SEAM, 0)
@@ -136,20 +146,27 @@ export function storybook() {
   root.add(strap.root)
 
   const middle = new Vector3()
+  const tilt = new Quaternion()
   /**
-   * Draws the book `shut` from 0, open, to 1, closed. `lift` raises the end of the flat strap and `crack` opens the
-   * shut cover as far as the strap allows. Returns how far the scene may stand up and how near the book has come.
+   * Draws the book `shut` from 0, open, to 1, closed. `lift` raises the end of the flat strap. `glow` lights the pages
+   * and pushes the shut cover open as far as the strap allows, and `rock` tips the book sideways about its middle.
+   * Returns how far the scene may stand up and how near the book has come.
    */
-  function pose(shut: number, lift = 0, crack = 0) {
+  function pose(shut: number, { lift = 0, glow = 0, rock = 0 } = {}) {
     const fold = smooth(stretch(shut, 0.16, 0.74))
     const near = smooth(stretch(shut, 0.24, 0.94))
-    front.half.rotation.z = -Math.PI * fold + 0.07 * crack
+    front.half.rotation.z = -Math.PI * fold + 0.06 * glow * fold
+    paper.forEach((sheet, i) => {
+      sheet.color.lerpColors(unlit[i], lit, 0.6 * glow)
+      sheet.emissiveIntensity = 0.62 * glow
+    })
     for (const { pages } of halves) pages.scale.set(mix(1, 1.035, fold), mix(1, PRESSED, fold), mix(1, 1.04, fold))
     outside.visible = fold > 0.4
     spine.position.y = mix(-0.57, SEAM, fold)
     spine.scale.set(mix(0.26, 0.3, fold), mix(0.26, COVER, fold), 1)
-    strap.pose(stretch(shut, 0.6, 1), lift, 0.2 * crack)
+    strap.pose(stretch(shut, 0.6, 1), lift, 0.2 * glow)
     root.quaternion.slerpQuaternions(LYING, STANDING, near)
+    root.quaternion.premultiply(tilt.setFromAxisAngle(TOWARDS_READER, rock))
     middle.copy(MIDDLE).multiplyScalar(near).applyQuaternion(root.quaternion)
     root.position.copy(HOVER).multiplyScalar(near).sub(middle)
     return { rise: 1 - smooth(stretch(shut, 0, 0.26)), near }

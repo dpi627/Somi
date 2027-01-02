@@ -16,6 +16,7 @@ import { mix, smooth, stretch, towards } from '../../island/easing'
 import { pageEffects } from '../../island/effects'
 import { makeFriend, poseAt } from '../../island/friends'
 import { albumProps, habitat } from '../../island/habitat'
+import { DUST_MS, goldDust, pageLight, stirAt } from '../../island/stir'
 import { group, release, toys } from '../../island/toys'
 import type { DeskWorldFactory, HotspotRects, ScreenRect, WorldState } from '../contract'
 import { COVER_CLOSE_MS, COVER_OPEN_MS, DOZE_MS, PAGE_FOLD_MS, WAKE_MS } from '../timings'
@@ -116,23 +117,33 @@ export const createDeskWorld: DeskWorldFactory = ({ container, area, initialStat
     if (o instanceof Mesh) o.castShadow = true
   })
   book.face.add(hero.root)
-  scene.add(book.root)
+  const light = pageLight()
+  book.root.add(light.mesh)
+  const dust = goldDust(camera.quaternion)
+  scene.add(book.root, dust.root)
 
   let elapsed = 0,
     phaseStart = -PAGE_FOLD_MS
   let dirty = true,
     shadow = true,
     accumulated = 0
-  /** What is on its way from 0 to 1 or back: where it is heading, and how long the whole way takes there and back. */
-  const goals = () => ({
+  /** How far the last stir of the shut book has run, in ms. The dust is still falling after the book has settled. */
+  let stirred = DUST_MS
+  /** What is on its way from 0 to 1 or back. */
+  const at = { wake: 0, album: 0, rest: 0, shut: 0, lift: 0, press: 0 }
+  type Motion = keyof typeof at
+  /** Where each is heading, and how long the whole way takes there and back, in ms. */
+  const goals = (): Record<Motion, readonly [goal: number, there: number, back: number]> => ({
     wake: [state.awake ? 1 : 0, WAKE_MS, DOZE_MS],
     album: [state.island.mode === 'focus' ? 1 : 0, WAKE_MS, WAKE_MS],
     rest: [state.status === 'completed' ? 1 : 0, DOZE_MS, DOZE_MS],
     shut: [state.book.phase === 'closed' && state.cover.phase !== 'opening' ? 1 : 0, COVER_CLOSE_MS, COVER_OPEN_MS],
     lift: [state.clasp.lifted ? 1 : 0, 200, 300],
+    // Under the reader's finger the shut book lights up, and it stays lit while the cover opens.
+    press: [state.cover.pressed || (state.cover.phase === 'opening' && at.shut > 0.3) ? 1 : 0, 220, 500],
   })
-  type Motion = keyof ReturnType<typeof goals>
-  const at = Object.fromEntries(Object.entries(goals()).map(([key, [goal]]) => [key, goal])) as Record<Motion, number>
+  const motions = Object.keys(at) as Motion[]
+  for (const key of motions) at[key] = goals()[key][0]
 
   let layoutListener: ((rects: HotspotRects) => void) | undefined
   /** How the camera frames the open and the shut book: pixels per unit, and where HOVER falls on the screen. */
@@ -216,19 +227,25 @@ export const createDeskWorld: DeskWorldFactory = ({ container, area, initialStat
   function frame(dt: number) {
     accumulated += dt
     const reduced = state.reducedMotion
-    const moves = Object.entries(goals()) as [Motion, number[]][]
+    const goal = goals()
     const turned = reduced ? 1 : stretch(performance.now() - phaseStart, 0, PAGE_FOLD_MS)
     const turning = state.book.phase === 'folding' && !reduced
-    const moving = turning || turned < 1 || moves.some(([key, [goal]]) => at[key] !== goal)
+    if (reduced) stirred = DUST_MS
+    const moving = turning || turned < 1 || stirred < DUST_MS || motions.some((key) => at[key] !== goal[key][0])
     // Whatever changes place gets every frame. The slow idle life makes do with 25 a second, or 8 in the dark.
     const pace = moving ? 0 : state.status === 'zen' ? 0.12 : 1 / 25
     if (!dirty && (reduced || accumulated < pace)) return
-    for (const [key, [goal, there, back]] of moves)
-      at[key] = towards(at[key], goal, reduced ? Infinity : accumulated, (goal ? there : back) / 1000)
+    for (const key of motions) {
+      const [end, there, back] = goal[key]
+      at[key] = towards(at[key], end, reduced ? Infinity : accumulated, (end ? there : back) / 1000)
+    }
     elapsed += accumulated
+    if (stirred < DUST_MS) stirred += accumulated * 1000
     accumulated = 0
     const t = reduced ? 0 : elapsed
-    const { rise, near } = book.pose(at.shut, at.lift)
+    const stir = stirAt(stirred)
+    const glow = Math.max(stir.glow, smooth(at.press))
+    const { rise, near } = book.pose(at.shut, { lift: at.lift, glow: at.shut && glow, rock: stir.rock * at.shut })
     aim(near)
     const progress = smooth(turned)
     const up = rise * (turning ? 1 - progress : progress)
@@ -247,9 +264,11 @@ export const createDeskWorld: DeskWorldFactory = ({ container, area, initialStat
       page.props.show(at.album)
     }
     if (near > 0) {
-      hero.tick(t, poseAt(0), false)
-      book.root.position.y += 0.075 * Math.sin(1.75 * t) * near
+      hero.tick(t, { ...poseAt(0), eyes: Math.max(stir.eyes, smooth(at.press)) }, false)
+      book.root.position.y += (0.075 * Math.sin(1.75 * t) + stir.hop) * near
     }
+    light.tick(t, glow * near)
+    dust.tick(stirred)
     // Only rebuild the shadow texture while the geometry changes.
     renderer.shadowMap.needsUpdate = shadow || moving
     shadow = moving
@@ -270,7 +289,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, area, initialStat
       next.book !== state.book ||
       next.clasp.lifted !== state.clasp.lifted ||
       next.cover.phase !== state.cover.phase ||
-      next.cover.stir !== state.cover.stir ||
+      next.cover.stirring !== state.cover.stirring ||
       next.cover.pressed !== state.cover.pressed
     if (rebuild) {
       release(page.root)
@@ -278,6 +297,7 @@ export const createDeskWorld: DeskWorldFactory = ({ container, area, initialStat
       book.root.add(page.root)
       shadow = true
     }
+    if (next.cover.stirring && !state.cover.stirring) stirred = 0
     const folding = next.book.phase === 'folding'
     if (
       next.book.sceneId !== state.book.sceneId ||

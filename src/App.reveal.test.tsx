@@ -91,7 +91,7 @@ describe('SomiApp: the clasp closes the book', () => {
     await user.click(screen.getByRole('button', { name: '扣上書扣，闔上故事書' }))
 
     expect(soundEngine.pauseCalls.at(-1)).toEqual({ fadeOutSec: 1.5 })
-    expect(world.state.cover).toEqual({ phase: 'closed', stir: null, pressed: false })
+    expect(world.state.cover).toEqual({ phase: 'closed', stirring: false, pressed: false })
     expect(world.state.book.phase).toBe('closed')
     expect(world.state.reveal).toBeNull()
     expect(shell).toHaveAttribute('data-book', 'closed')
