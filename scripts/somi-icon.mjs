@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 
 const hypnos = readFileSync(new URL('./hypnos.png', import.meta.url)).toString('base64')
 
-// Use an opaque, full-bleed tile for launchers and lock-screen artwork.
-// The Windows icons and browser favicons keep their transparent silhouettes.
-export function somiIcon(scale = 1) {
+// Keep the mint tile opaque and square. With the artwork's own padding, 80%
+// leaves ~13% on either side of Hypnos for the system's rounded frame.
+export function somiIcon(scale = 0.8) {
   const side = 512 * scale
   const inset = (512 - side) / 2
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512">

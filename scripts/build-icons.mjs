@@ -6,7 +6,8 @@ import { somiIcon } from './somi-icon.mjs'
 
 const outDir = path.resolve(process.cwd(), 'public', 'icons')
 const tiles = [
-  { file: 'hypnos-apple-touch.png', size: 180 },
+  { file: 'hypnos-apple-touch-180.png', size: 180 },
+  { file: 'hypnos-apple-touch-120.png', size: 120 },
   { file: 'hypnos-192.png', size: 192 },
   { file: 'hypnos-512.png', size: 512 },
   // Keep both wing tips inside the central 40%-radius maskable safe circle.
@@ -15,7 +16,10 @@ const tiles = [
 
 fs.mkdirSync(outDir, { recursive: true })
 for (const { file, size, scale } of tiles) {
-  const png = new Resvg(somiIcon(scale), { fitTo: { mode: 'width', value: size } }).render().asPng()
+  const png = new Resvg(somiIcon(scale), {
+    fitTo: { mode: 'width', value: size },
+    font: { loadSystemFonts: false },
+  }).render().asPng()
   fs.writeFileSync(path.join(outDir, file), png)
   console.log(`${file}: ${size}x${size}, ${(png.length / 1024).toFixed(1)} KB`)
 }
