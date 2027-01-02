@@ -2,6 +2,14 @@
 
 Somi 是一本可以聽的台灣立體故事書。直接開啟就能看見阿里山的黑熊，點橘色播放鍵聽音樂，或切換到工作模式。十種音景在瀏覽器中即時合成，免登入。
 
+## 加入 iPhone 主畫面
+
+1. 用 Safari 打開 Somi，點「分享」。若工具列沒有分享鍵，先打開頁面選單。
+2. 選「加入主畫面」。找不到時，往下捲到「編輯動作」把它加回來。
+3. 如有「打開為網頁 App」選項，保持開啟，然後點「加入」。
+
+點主畫面的睡神圖示即可在獨立視窗打開 Somi。啟動時仍需連線，點播放鍵後才會出聲。在 Safari 點左上角的睡神也能查看步驟。詳見 [Apple 的 iPhone 使用手冊](https://support.apple.com/zh-tw/guide/iphone/iphea86e5236/ios)。
+
 ## 聽音樂與讀故事
 
 | 操作 | 效果 |
@@ -60,9 +68,11 @@ Somi 是一本可以聽的台灣立體故事書。直接開啟就能看見阿里
 - **場景**延遲載入。WebGL 無法啟動或中斷時改顯示動物肖像，開闔書改用一般按鈕，播放器、控制和故事仍能使用。恢復時以最新狀態重建。
 - **背景與鎖屏**時，支援 Media Session 的裝置可用系統播放器控制。隱藏分頁會停畫，音訊改為向前排程 12 秒。倒數依經過的時間計算。系統若完全凍結網頁，音訊可能中斷，恢復執行後才補算倒數。
 - **本機偏好**沿用 `somi_prefs_v1`，另以 `somi_island_v1` 記錄模式、時間、季節、旅伴和星星。舊曲目 `deep-mist`、`slow-tide`、`quiet-rain` 分別對應到雲海檜林、月光潮汐、竹林夜雨。儲存空間受限時仍能在當次使用。
-- **加入主畫面**可在支援的裝置上以獨立視窗開啟。網頁版只控制播放，原生視窗和電腦休眠操作由 `PlatformAdapter` 預留。
+- **網頁版**只控制播放，原生視窗和電腦休眠操作由 `PlatformAdapter` 預留。
 
 ## 聲音設計與使用範圍
+
+若要試作預錄曲目，可參考 [AI 配樂評比、試聽提示與導入建議](doc/ai-music.md)。目前的播放器使用即時合成，尚未提供音檔匯入。
 
 音樂、自然聲和底噪共用 3800 Hz 低通濾波器（Q = 0.707）與動態壓縮器（閾值 −3 dB，壓縮比 12∶1），用來減少高頻和音量突變。翻書等紙張音效走獨立路徑，依照主音量與靜音設定播放。
 
@@ -101,8 +111,10 @@ npm run check-size
 | Windows | [多尺寸 ICO](public/icons/hypnos.ico) 和[透明 PNG](public/icons/) 各含 16、20、24、32、40、48、64、96、128、256 px |
 | 瀏覽器分頁 | 透明 PNG，16、32、48 px |
 | 頁首「關於 Somi」按鈕 | 透明 PNG，依螢幕密度使用 64、128、256 px |
-| Apple 主畫面 | 180 px，不透明底 |
+| iPhone 主畫面 | [180 px](public/icons/hypnos-apple-touch-180.png)、[120 px](public/icons/hypnos-apple-touch-120.png)，薄荷綠滿版，圓角由系統裁切 |
 | PWA、系統媒體封面 | 192、512 px，薄荷綠底 |
 | PWA 自適應裁切 | 512 px，翅膀保留在中央安全區 |
 
-[睡神原稿](scripts/hypnos.png)與[版面設定](scripts/somi-icon.mjs)用於產生四張不透明圖示。執行 `npm run icons` 後，連同 `public/icons/` 產物一起提交。透明 PNG 和 ICO 是原始 Windows 匯出檔，需成套更新。CI 不會重新產生圖示。
+睡神置中，iPhone 圖示四邊各留至少圖寬的 12%，避免頭髮和翅膀貼近外框。[圖示測試](scripts/home-screen.test.mjs)直接檢查網頁指定的 PNG。
+
+[睡神原稿](scripts/hypnos.png)與[版面設定](scripts/somi-icon.mjs)用於產生五張不透明圖示。執行 `npm run icons` 後，連同 `public/icons/` 產物一起提交。透明 PNG 和 ICO 是原始 Windows 匯出檔，需成套更新。CI 不會重新產生圖示。
